@@ -121,7 +121,7 @@ type HandOffOutcome = AgentOutcome & {
 const EXIT_CANCELLED = 3;
 const TEST_TIMEOUT_MS = 15 * 60_000;
 const isAutomatedCli = (agent: string) => agent === "claude_code" || agent === "codex";
-const CONFLICT_MARKER = /^(<{7}\s|={7}$|>{7}\s)/m;
+const CONFLICT_MARKER = /^(?:<{7}|>{7}|\|{7})(?: |$)/m;
 const TIER_RANK: Record<string, number> = { T3: 3, T2: 2, T1: 1 };
 
 function diffStats(diff: string): { files: number; added: number; removed: number } {
@@ -154,7 +154,7 @@ const TEXT = {
     judging: (seq: string) => `正在验收任务 ${seq}…`,
     accepted: (seq: string, reason: string) => `任务 ${seq} 验收通过：${reason}`,
     rejected: (seq: string, reason: string) => `任务 ${seq} 验收未通过：${reason}`,
-    judgeError: (seq: string, detail: string) => `任务 ${seq} 即时验收出错（将留待结束后重试）：${detail}`,
+    judgeError: (seq: string, detail: string) => `任务 ${seq} 即时验收出错（已重试一次）：${detail}`,
     repairing: (seq: string, reason: string) => `任务 ${seq} 原地修补中（原因：${reason}）`,
     escalating: (seq: string, from: string, to: string, reason: string) =>
       `任务 ${seq} 升级：${from} → ${to}（${reason}）`,
@@ -203,8 +203,7 @@ const TEXT = {
     judging: (seq: string) => `Judging task ${seq}…`,
     accepted: (seq: string, reason: string) => `Task ${seq} accepted: ${reason}`,
     rejected: (seq: string, reason: string) => `Task ${seq} rejected: ${reason}`,
-    judgeError: (seq: string, detail: string) =>
-      `Inline judge for task ${seq} failed (will retry after run): ${detail}`,
+    judgeError: (seq: string, detail: string) => `Inline judge for task ${seq} failed after retry: ${detail}`,
     repairing: (seq: string, reason: string) => `Repairing task ${seq} in place (${reason})`,
     escalating: (seq: string, from: string, to: string, reason: string) =>
       `Escalating task ${seq}: ${from} → ${to} (${reason})`,
@@ -286,6 +285,7 @@ export class DirectRun implements RunningProcess {
   private readonly activeRuns = new Set<AgentRun>();
   private readonly activeShells = new Set<ChildProcess>();
   private activeTaskCount = 0;
+  private activeClaudeCount = 0;
   private seqNo = 0;
   private spent = 0;
   private writes = Promise.resolve();
@@ -318,7 +318,10 @@ export class DirectRun implements RunningProcess {
   }
 
   kill(): void {
-    this.terminate();
+    this.cancelled = true;
+    for (const run of this.activeRuns) run.kill();
+    for (const child of this.activeShells) killProcessTree(child, "SIGKILL");
+    this.cancelling = this.cancelInbox().catch(() => undefined);
   }
 
   /** Run a shell command in `cwd` to its end, with a time limit and cancellation tracking. */
@@ -565,6 +568,15 @@ export class DirectRun implements RunningProcess {
     const pending = [...order];
     const running = new Map<number, Promise<void>>();
     const settledOk = (status: Status | undefined) => status === "passed" || status === "unjudged";
+    const stopFile = join(options.runDir, "STOP");
+    const stopWatcher = setInterval(() => {
+      if (this.cancelled) return;
+      stat(stopFile).then(
+        () => this.terminate(),
+        () => undefined,
+      );
+    }, 500);
+    stopWatcher.unref?.();
 
     try {
       while (pending.length > 0 || running.size > 0) {
@@ -667,6 +679,7 @@ export class DirectRun implements RunningProcess {
       if (integration && integration.status !== "ready") return 1;
       return 0;
     } finally {
+      clearInterval(stopWatcher);
       if (running.size > 0) {
         this.terminate();
         await Promise.allSettled(running.values());
@@ -960,21 +973,38 @@ export class DirectRun implements RunningProcess {
           if (options.judge) {
             options.onLine(text.judging(taskId));
             let verdict: InlineJudgeVerdict | null = null;
-            try {
-              verdict = await options.judge({
-                task,
-                diff: lastDiff,
-                upstream: upstreamDiffs,
-                testResult,
-                failure: null,
-              });
-            } catch (error) {
-              options.onLine(text.judgeError(taskId, error instanceof Error ? error.message : String(error)));
+            let judgeFailure: string | null = null;
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+              if (this.cancelled) break;
+              try {
+                verdict = await options.judge({
+                  task,
+                  diff: lastDiff,
+                  upstream: upstreamDiffs,
+                  testResult,
+                  failure: null,
+                });
+                judgeFailure = null;
+                break;
+              } catch (error) {
+                judgeFailure = error instanceof Error ? error.message : String(error);
+                if (attempt === 0 && !this.cancelled) {
+                  await new Promise((resolve) => setTimeout(resolve, 500));
+                }
+              }
             }
             if (this.cancelled) {
               finalStatus = "cancelled";
               finalCategory = "cancelled";
               finalDetail = "";
+              break stepLoop;
+            }
+            if (judgeFailure !== null) {
+              const detail = text.judgeError(taskId, judgeFailure);
+              options.onLine(detail);
+              finalStatus = "failed";
+              finalCategory = "error";
+              finalDetail = detail;
               break stepLoop;
             }
             if (verdict) {
@@ -1149,6 +1179,8 @@ export class DirectRun implements RunningProcess {
     }
 
     await this.prepareKm0Folder(worktree, contextNotes);
+    const beforeHead = await git(worktree, ["rev-parse", "HEAD"]);
+    const km0TrackedBefore = Boolean(await git(worktree, ["ls-files", "--", "km0"], false));
     const context = formatUpstreamPromptBlock(contextNotes, options.language);
     const prompt = text.mergeConflictPrompt(targetBranch, otherBranch, files, context);
     this.mergeAttemptSeq += 1;
@@ -1230,11 +1262,16 @@ export class DirectRun implements RunningProcess {
         return { resolved: false, files };
       }
     } else {
-      // If the agent committed the merge itself, verify the incoming branch is now an ancestor of HEAD.
+      // If the agent committed the merge itself, verify both the previous HEAD and incoming branch are ancestors of HEAD.
       try {
         await git(worktree, ["merge-base", "--is-ancestor", otherBranch, "HEAD"]);
+        await git(worktree, ["merge-base", "--is-ancestor", beforeHead, "HEAD"]);
       } catch {
         return { resolved: false, files };
+      }
+      if (!km0TrackedBefore && (await git(worktree, ["ls-files", "--", "km0"], false))) {
+        await git(worktree, ["rm", "-rf", "--cached", "--quiet", "--", "km0"]);
+        await git(worktree, [...AUTHOR, "commit", "-q", "--no-verify", "--amend", "--no-edit"]);
       }
     }
 
@@ -1326,95 +1363,104 @@ export class DirectRun implements RunningProcess {
       };
     }
 
-    const integratedSeqs = [firstSeq];
-    for (const seq of leafSeqs.slice(1)) {
+    let finalOwned = true;
+    try {
+      const integratedSeqs = [firstSeq];
+      for (const seq of leafSeqs.slice(1)) {
+        if (this.cancelled) {
+          await this.discard(worktree, finalBranch);
+          finalOwned = false;
+          return null;
+        }
+        const otherBranch = branches.get(seq) as string;
+        try {
+          await git(worktree, [...AUTHOR, "merge", "-q", "--no-edit", otherBranch]);
+        } catch {
+          if (this.cancelled) {
+            await this.discard(worktree, finalBranch);
+            finalOwned = false;
+            return null;
+          }
+          const contextNotes = await this.loadHandoffsFor([...integratedSeqs, seq]);
+          const resolved = await this.resolveMergeConflict({
+            worktree,
+            targetBranch: finalBranch,
+            otherBranch,
+            taskId: null,
+            contextNotes,
+          });
+          if (this.cancelled) {
+            await this.discard(worktree, finalBranch);
+            finalOwned = false;
+            return null;
+          }
+          if (!resolved.resolved) {
+            await this.discard(worktree, finalBranch);
+            finalOwned = false;
+            return {
+              branch: finalBranch,
+              status: "conflict",
+              commit: null,
+              files: 0,
+              added: 0,
+              removed: 0,
+              testPassed: null,
+              detail: text.integrationConflict(otherBranch, resolved.files.join(", ") || "?"),
+            };
+          }
+        }
+        integratedSeqs.push(seq);
+      }
+
       if (this.cancelled) {
         await this.discard(worktree, finalBranch);
+        finalOwned = false;
         return null;
       }
-      const otherBranch = branches.get(seq) as string;
-      try {
-        await git(worktree, [...AUTHOR, "merge", "-q", "--no-edit", otherBranch]);
-      } catch {
-        if (this.cancelled) {
-          await this.discard(worktree, finalBranch);
-          return null;
-        }
-        const contextNotes = await this.loadHandoffsFor([...integratedSeqs, seq]);
-        const resolved = await this.resolveMergeConflict({
-          worktree,
-          targetBranch: finalBranch,
-          otherBranch,
-          taskId: null,
-          contextNotes,
-        });
-        if (this.cancelled) {
-          await this.discard(worktree, finalBranch);
-          return null;
-        }
-        if (!resolved.resolved) {
-          await this.discard(worktree, finalBranch);
-          return {
-            branch: finalBranch,
-            status: "conflict",
-            commit: null,
-            files: 0,
-            added: 0,
-            removed: 0,
-            testPassed: null,
-            detail: text.integrationConflict(otherBranch, resolved.files.join(", ") || "?"),
-          };
-        }
-      }
-      integratedSeqs.push(seq);
-    }
 
-    if (this.cancelled) {
-      await this.discard(worktree, finalBranch);
-      return null;
-    }
+      const finalHead = await git(worktree, ["rev-parse", "HEAD"]);
+      const fullDiff = finalHead !== startCommit ? await gitDiff(worktree, startCommit, finalHead) : "";
+      const diffFile = join(options.runDir, "diffs", "final.diff");
+      await mkdir(dirname(diffFile), { recursive: true });
+      await writeFile(diffFile, fullDiff, "utf8");
+      const stats = diffStats(fullDiff);
 
-    const finalHead = await git(worktree, ["rev-parse", "HEAD"]);
-    const fullDiff = finalHead !== startCommit ? await gitDiff(worktree, startCommit, finalHead) : "";
-    const diffFile = join(options.runDir, "diffs", "final.diff");
-    await mkdir(dirname(diffFile), { recursive: true });
-    await writeFile(diffFile, fullDiff, "utf8");
-    const stats = diffStats(fullDiff);
-
-    let testPassed: boolean | null = null;
-    let detail = "";
-    if (options.repoTestCommand && !this.cancelled) {
-      if (leafSeqs.length === 1 && this.passedTestCommands.get(firstSeq) === options.repoTestCommand) {
-        testPassed = true;
-      } else {
+      let testPassed: boolean | null = null;
+      let detail = "";
+      if (options.repoTestCommand && !this.cancelled) {
         options.onLine(text.integrationTesting(finalBranch, options.repoTestCommand));
         const run = await this.runShell(options.repoTestCommand, worktree);
         if (this.cancelled) {
           await this.discard(worktree, finalBranch);
+          finalOwned = false;
           return null;
         }
         testPassed = run.code === 0;
         if (!testPassed) detail = run.output.slice(-1000) || text.integrationTestsFailed(options.repoTestCommand);
       }
-    }
 
-    if (this.cancelled) {
-      await this.discard(worktree, finalBranch);
-      return null;
-    }
+      if (this.cancelled) {
+        await this.discard(worktree, finalBranch);
+        finalOwned = false;
+        return null;
+      }
 
-    await this.removeWorktree(worktree);
-    if (testPassed !== false) options.onLine(text.integrationReady(finalBranch));
-    return {
-      branch: finalBranch,
-      status: testPassed === false ? "tests_failed" : "ready",
-      commit: finalHead,
-      files: stats.files,
-      added: stats.added,
-      removed: stats.removed,
-      testPassed,
-      detail,
-    };
+      await this.removeWorktree(worktree);
+      finalOwned = false;
+      if (testPassed !== false) options.onLine(text.integrationReady(finalBranch));
+      return {
+        branch: finalBranch,
+        status: testPassed === false ? "tests_failed" : "ready",
+        commit: finalHead,
+        files: stats.files,
+        added: stats.added,
+        removed: stats.removed,
+        testPassed,
+        detail,
+      };
+    } finally {
+      if (finalOwned) await this.removeWorktree(worktree).catch(() => undefined);
+    }
   }
 
   /** Run an automated CLI agent (Claude Code or Codex) in a worktree and track it for cancellation. */
@@ -1435,11 +1481,12 @@ export class DirectRun implements RunningProcess {
 
     if (step.agent === "claude_code") {
       if (!options.claudeCommand) return failed(text.noClaude);
-      const slots = Math.max(this.activeTaskCount, 1);
+      const slots = Math.max(this.activeClaudeCount + 1, 1);
       const left = options.budget !== null ? Math.max((options.budget - this.spent) / slots, 0.01) : null;
       const eventsFile = join(options.runDir, eventsRel);
       await mkdir(dirname(eventsFile), { recursive: true });
       if (this.cancelled) return { ...base, stopReason: "cancelled", detail: "" };
+      this.activeClaudeCount += 1;
       const agentRun = runClaudeCode({
         command: options.claudeCommand,
         cwd: worktree,
@@ -1455,6 +1502,7 @@ export class DirectRun implements RunningProcess {
         return await agentRun.outcome;
       } finally {
         this.activeRuns.delete(agentRun);
+        this.activeClaudeCount -= 1;
       }
     }
     if (step.agent === "codex") {

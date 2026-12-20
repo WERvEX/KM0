@@ -1,4 +1,4 @@
-import type { DifficultyBand, Estimate } from "@km0/shared";
+import type { DifficultyBand, Estimate, ModelRegistry } from "@km0/shared";
 import { describe, expect, it } from "vitest";
 import {
   bandForScore,
@@ -9,6 +9,7 @@ import {
   sigmoid,
   updateAbility,
 } from "./ability";
+import { agentOffset, EMPTY_REGISTRY } from "./records";
 
 const exact = (mean: number): Estimate => ({ mean, sd: 0 });
 
@@ -141,5 +142,24 @@ describe("updateAbility", () => {
     }
     expect(covered / users).toBeGreaterThan(0.85);
     expect(covered / users).toBeLessThan(0.96);
+  });
+});
+
+describe("agentOffset", () => {
+  it("matches agent IDs regardless of hyphens or underscores", () => {
+    const registry: ModelRegistry = {
+      ...EMPTY_REGISTRY,
+      agents: [
+        {
+          id: "antigravity_cli",
+          name: "Antigravity CLI",
+          nativeVendors: [],
+          offset: { native: { mean: 0.9, sd: 0.1 }, foreign: { mean: 0.4, sd: 0.2 } },
+          evidence: 10,
+        },
+      ],
+    };
+    expect(agentOffset(registry, "antigravity-cli", true)).toEqual({ mean: 0.9, sd: 0.1 });
+    expect(agentOffset(registry, "antigravity_cli", false)).toEqual({ mean: 0.4, sd: 0.2 });
   });
 });

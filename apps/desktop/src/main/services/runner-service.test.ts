@@ -210,4 +210,40 @@ describe("KM0 Runner runs", () => {
     expect(written.writeBackPending).toBe(false);
     expect(run.files["acceptance.jsonl"]?.trim().split("\n")).toHaveLength(2);
   });
+
+  it("skips cancelled tasks during judging and resolves suffixed task_ladders tiers ignoring merge attempts", async () => {
+    const { project, runner, routing, judgePrompts } = await setup();
+    const cancelledRun = memoryRun({
+      "reports/01.json": report(project.id, 1, {
+        failure_category: "cancelled",
+        solved_tier: null,
+        diff: null,
+        attempts: [],
+      }),
+      "reports/02.json": report(project.id, 2, {
+        solved_tier: "T2-2",
+        attempts: [
+          { purpose: "task", tier: "T2-2", model: "relay/mid", cost: 0.2 },
+          { purpose: "merge", tier: "T3", model: "relay/strong", cost: 0.1 },
+        ],
+      }),
+      "diffs/02.diff": DIFF,
+    });
+    const customRunner = new RunnerService(
+      (runner as unknown as { db: never }).db,
+      cancelledRun.access,
+      routing,
+      () => createSimulatedLlm(),
+      () => "zh-CN",
+      () => "judge",
+    );
+    const imported = await customRunner.import(project.id);
+    if (!imported) throw new Error("not imported");
+    const judged = await customRunner.judge(project.id, imported.id);
+    expect(judgePrompts).toHaveLength(0);
+    expect(judged.results[0]?.verdict).toBeNull();
+    expect(routing.get(project.id)?.tasks.find((item) => item.seq === 1)?.failures).toEqual([]);
+    expect(judged.results[1]?.tier).toBe("T2");
+    expect(judged.results[1]?.accepted).toBe(true);
+  });
 });

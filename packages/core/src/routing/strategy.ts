@@ -121,7 +121,7 @@ export function candidates(
       const key = modelKey({ canonicalId: model.canonicalId, id: model.modelRef });
       const prior = priorAbility(
         context.registry,
-        { canonicalId: model.canonicalId, priceOutPerMTok: model.priceOutPerMTok },
+        { canonicalId: model.canonicalId, priceOutPerMTok: model.rawPriceOutPerMTok ?? model.priceOutPerMTok },
         task.abilityKind,
       );
       const own = recordsFor(context.records, key, task.abilityKind);
@@ -186,19 +186,42 @@ export function failedCombinations(failures: TaskFailure[]): {
 
 const TIER_RANK: Record<Tier, number> = { T1: 1, T2: 2, T3: 3 };
 
-/** Ahead when cheaper in expectation, then likelier to pass, matching the capability, native, earlier in preference. */
-function better(a: Candidate, b: Candidate): number {
+/** Strict total order: cheaper expected cost, likelier to pass, matching capability, native, preference, agent, modelRef. */
+function strictBetter(a: Candidate, b: Candidate): number {
   const ac = a.expectedCost ?? Number.POSITIVE_INFINITY;
   const bc = b.expectedCost ?? Number.POSITIVE_INFINITY;
-  // Costs within a cent or 2% of each other count as equal, so chances decide between near-equal prices.
-  const tolerance = Math.max(0.01, 0.02 * Math.min(ac, bc));
-  if (Number.isFinite(ac) || Number.isFinite(bc)) {
-    if (Math.abs(ac - bc) > tolerance || !Number.isFinite(ac) || !Number.isFinite(bc)) return ac - bc;
-  }
+  if (ac !== bc) return ac - bc;
   if (a.pass.atLevel !== b.pass.atLevel) return b.pass.atLevel - a.pass.atLevel;
   if (a.capable !== b.capable) return a.capable ? -1 : 1;
   if (a.native !== b.native) return a.native ? -1 : 1;
-  return a.preference - b.preference;
+  if (a.preference !== b.preference) return a.preference - b.preference;
+  if (a.agent !== b.agent) return a.agent.localeCompare(b.agent);
+  return a.modelRef - b.modelRef;
+}
+
+/** Order-independent winner: among candidates within a cent or 2% of the cheapest expected cost, pick the likeliest to pass. */
+function pickBest(list: Candidate[]): Candidate | null {
+  if (list.length === 0) return null;
+  let minCost = Number.POSITIVE_INFINITY;
+  for (const item of list) {
+    const cost = item.expectedCost ?? Number.POSITIVE_INFINITY;
+    if (cost < minCost) minCost = cost;
+  }
+  const near = Number.isFinite(minCost)
+    ? list.filter((item) => {
+        const cost = item.expectedCost ?? Number.POSITIVE_INFINITY;
+        return Number.isFinite(cost) && cost - minCost <= Math.max(0.01, 0.02 * minCost);
+      })
+    : list;
+  return (
+    [...near].sort((a, b) => {
+      if (a.pass.atLevel !== b.pass.atLevel) return b.pass.atLevel - a.pass.atLevel;
+      if (a.capable !== b.capable) return a.capable ? -1 : 1;
+      if (a.native !== b.native) return a.native ? -1 : 1;
+      if (a.preference !== b.preference) return a.preference - b.preference;
+      return strictBetter(a, b);
+    })[0] ?? null
+  );
 }
 
 /**
@@ -222,13 +245,17 @@ export function chainFrom<T extends Candidate>(start: T, pool: T[]): T[] {
   return chain;
 }
 
-/** Expected cost until a run passes, trying each step once: c₁ + (1 − p₁)(c₂ + (1 − p₂)(…)). Null when a step has no price. */
+/** Expected cost until a run passes, trying each step once: c₁ + (1 − p₁)(c₂ + (1 − p₂)(…)). Null when the first step has no price; later unpriced steps reuse the last known cost. */
 export function expectedCost(steps: Candidate[]): number | null {
+  const firstCost = steps[0]?.midCost;
+  if (steps.length === 0 || firstCost === null || firstCost === undefined) return null;
   let total = 0;
   let reach = 1;
+  let lastKnown = firstCost;
   for (const step of steps) {
-    if (step.midCost === null) return null;
-    total += reach * step.midCost;
+    const cost = step.midCost ?? lastKnown;
+    lastKnown = cost;
+    total += reach * cost;
     reach *= 1 - step.pass.mean;
   }
   return total;
@@ -310,18 +337,24 @@ export function select(
     if (own) item.excluded = "native";
   }
 
-  // After a failure, stay with the agent that failed when it has a stronger model.
-  let open = scoped.filter((item) => !item.excluded);
+  // After a failure, stay with the agent that failed when it has a stronger model,
+  // while keeping all open candidates for escalation chains.
+  const allOpen = scoped.filter((item) => !item.excluded);
   const lastAgent = movedFrom?.agent;
-  if (lastAgent && open.some((item) => item.agent === lastAgent))
-    open = open.filter((item) => item.agent === lastAgent);
-  for (const item of scoped) item.expectedCost = expectedCost([item, ...chainFrom(item, open)]);
+  const open =
+    lastAgent && allOpen.some((item) => item.agent === lastAgent)
+      ? allOpen.filter((item) => item.agent === lastAgent)
+      : allOpen;
+  for (const item of scoped) item.expectedCost = expectedCost([item, ...chainFrom(item, allOpen)]);
 
-  const strongest = [...pool].sort((a, b) => b.pass.mean - a.pass.mean)[0] ?? null;
-  const sorted = [...scoped].sort(better);
+  const eligible = pool.filter(
+    (item) => item.excluded !== "disabled" && item.excluded !== "context" && item.excluded !== "quota",
+  );
+  const strongest = [...(eligible.length > 0 ? eligible : pool)].sort((a, b) => b.pass.mean - a.pass.mean)[0] ?? null;
+  const sorted = [...scoped].sort(strictBetter);
   const finish = (choice: Candidate | null, meetsTarget: boolean): Selection => ({
     choice: choice ? strip(choice) : null,
-    chain: choice ? chainFrom(choice, open).map(strip) : [],
+    chain: choice ? chainFrom(choice, allOpen).map(strip) : [],
     options: sorted.map(strip),
     meetsTarget,
     notes,
@@ -339,7 +372,7 @@ export function select(
         (forced.modelRef === undefined || item.modelRef === forced.modelRef) &&
         (!forced.model || item.modelId === forced.model),
     );
-    const pick = [...matches].sort(better)[0];
+    const pick = pickBest(matches);
     if (pick) {
       notes.push("forced");
       return finish(pick, pick.pass.atLevel >= target);
@@ -347,9 +380,9 @@ export function select(
   }
 
   if (movedFrom) notes.push("escalated");
-  const meeting = open.filter((item) => item.pass.atLevel >= target).sort(better);
+  const meeting = open.filter((item) => item.pass.atLevel >= target);
   const choice =
-    meeting[0] ??
+    pickBest(meeting) ??
     [...open].sort((a, b) => b.pass.atLevel - a.pass.atLevel || (a.midCost ?? Infinity) - (b.midCost ?? Infinity))[0] ??
     null;
   if (choice?.native && scoped.some((item) => item.excluded === "native" && item.modelRef === choice.modelRef)) {

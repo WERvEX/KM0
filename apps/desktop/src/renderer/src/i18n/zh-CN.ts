@@ -395,6 +395,7 @@ export const zhCN = {
           "导入完成：服务商新增 {{providersCreated}} 个、更新 {{providersUpdated}} 个；模型新增 {{modelsCreated}} 个、更新 {{modelsUpdated}} 个；Agent 新增 {{agentsCreated}} 个、更新 {{agentsUpdated}} 个；搜索服务新增 {{searchCreated}} 个、更新 {{searchUpdated}} 个。",
         localDisabled:
           "{{count}} 个本地 MCP 服务器会在你电脑上运行命令，已导入但暂未启用，请在“搜索服务”里确认命令后再启用。",
+        executionCommandsSkipped: "已跳过 {{count}} 项执行命令配置（出于安全考虑，请在“设置 → 执行”中手动确认）。",
         invalid: "这个文件不是有效的 KM0 配置。",
       },
     },

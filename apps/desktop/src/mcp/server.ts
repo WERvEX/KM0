@@ -4,7 +4,7 @@ import { lstat, mkdir, readdir, readFile, readlink, realpath, rm, writeFile } fr
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { type InboxTask, readInbox, updateTask } from "../main/dispatch/inbox";
+import { findTask, type InboxTask, readInbox, updateTask } from "../main/dispatch/inbox";
 
 /**
  * KM0's MCP server, for agents that take their own work: Claude Desktop, or Claude Code in a chat. It hands out
@@ -81,6 +81,9 @@ const TEXT = {
 const reply = (text: string, isError = false) => ({ content: [{ type: "text" as const, text }], isError });
 
 const isOutside = (rel: string) => rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+// On Windows NTFS, `.git.` and `.git ` resolve to `.git`.
+const isGitSegment = (segment: string) => segment.replace(/[. ]+$/, "").toLowerCase() === ".git";
+const hasGitSegment = (rel: string) => rel.split(/[\\/]/).some(isGitSegment);
 
 async function realTarget(target: string): Promise<string> {
   return realpath(target).catch(async () => {
@@ -94,7 +97,7 @@ async function realTarget(target: string): Promise<string> {
 export async function insideWorktree(root: string, path: string): Promise<string | null> {
   const full = resolve(root, path);
   const rel = relative(root, full);
-  if (isOutside(rel) || rel.split(sep)[0]?.toLowerCase() === ".git") return null;
+  if (isOutside(rel) || hasGitSegment(rel)) return null;
   const realRoot = await realpath(root).catch(() => null);
   if (!realRoot) return null;
   // Walk up from `full` with lstat so symlinks (even dangling ones) are detected rather than skipped.
@@ -109,7 +112,7 @@ export async function insideWorktree(root: string, path: string): Promise<string
     ? await realpath(existing).catch(async () => realTarget(resolve(dirname(existing), await readlink(existing))))
     : await realpath(existing);
   const realRel = relative(realRoot, real);
-  if (isOutside(realRel) || realRel.split(sep)[0]?.toLowerCase() === ".git") return null;
+  if (isOutside(realRel) || hasGitSegment(realRel)) return null;
   return full;
 }
 
@@ -118,7 +121,7 @@ async function listFiles(root: string, start: string): Promise<{ files: string[]
   const walk = async (dir: string): Promise<boolean> => {
     const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (SKIPPED.has(entry.name)) continue;
+      if (SKIPPED.has(entry.name.toLowerCase())) continue;
       const full = join(dir, entry.name);
       const rel = relative(root, full).split(sep).join("/");
       if (entry.isDirectory()) {
@@ -153,12 +156,13 @@ export function createKm0McpServer(inboxDir: string, version = "1.2.1"): McpServ
   const sessionId = randomUUID();
   const taskRef = z.string().describe("The task's ref, as km0_next_task gave it, such as 20261101-120000/02");
 
-  /** The task, claimed and still open, or the reason it cannot be used. */
+  /** The task, claimed by this session and still open, or the reason it cannot be used. */
   async function open(ref: string): Promise<{ task: InboxTask } | { error: ReturnType<typeof reply> }> {
-    const task = (await readInbox(inboxDir)).find((item) => item.ref === ref);
+    const task = await findTask(inboxDir, ref);
     const text = TEXT[task?.language ?? "en"];
     if (!task) return { error: reply(text.unknown(ref), true) };
     if (task.state !== "claimed") return { error: reply(text.closed(ref), true) };
+    if (task.claimedBy && task.claimedBy !== sessionId) return { error: reply(text.closed(ref), true) };
     return { task };
   }
 
@@ -242,9 +246,16 @@ export function createKm0McpServer(inboxDir: string, version = "1.2.1"): McpServ
     async ({ task_ref, path, content }) => {
       const found = await file(task_ref, path);
       if ("error" in found) return found.error;
-      await mkdir(dirname(found.full), { recursive: true });
-      await writeFile(found.full, content, "utf8");
-      return reply(TEXT[found.task.language].written(path));
+      if (relative(found.task.worktree, found.full) === "") {
+        return reply(TEXT[found.task.language].outside(path), true);
+      }
+      try {
+        await mkdir(dirname(found.full), { recursive: true });
+        await writeFile(found.full, content, "utf8");
+        return reply(TEXT[found.task.language].written(path));
+      } catch (error) {
+        return reply((error as Error).message, true);
+      }
     },
   );
 
@@ -258,8 +269,15 @@ export function createKm0McpServer(inboxDir: string, version = "1.2.1"): McpServ
     async ({ task_ref, path }) => {
       const found = await file(task_ref, path);
       if ("error" in found) return found.error;
-      await rm(found.full, { force: true });
-      return reply(TEXT[found.task.language].deleted(path));
+      if (relative(found.task.worktree, found.full) === "") {
+        return reply(TEXT[found.task.language].outside(path), true);
+      }
+      try {
+        await rm(found.full, { force: true });
+        return reply(TEXT[found.task.language].deleted(path));
+      } catch (error) {
+        return reply((error as Error).message, true);
+      }
     },
   );
 

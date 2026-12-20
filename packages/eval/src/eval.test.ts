@@ -157,4 +157,12 @@ describe("recordings", () => {
     expect(stale.judge.every((item) => item.error?.includes("record again"))).toBe(true);
     expect(new MissingRecording("x", "acceptance").message).toMatch(/pnpm --filter @km0\/eval record/);
   });
+
+  it("creates missing nested directories when saving a cassette", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "km0-eval-nested-")), "a", "b", "model.jsonl");
+    const cassette = new Cassette(file);
+    cassette.add({ key: "k1", purpose: "acceptance", caseId: "c1", output: { accepted: true, reason: "ok" } });
+    cassette.save();
+    expect(new Cassette(file).size).toBe(1);
+  });
 });

@@ -4,10 +4,8 @@
   "gemini-3-flash": "google/gemini-3-flash-preview",
   "deepseek-v3.2-reasoner": "deepseek/deepseek-v3.2",
   "DeepSeek R1 (0528)": "deepseek/deepseek-r1-0528",
-  "DeepSeek R1": "deepseek/deepseek-r1",
   "Qwen3-Coder-480B-A35B-Instruct": "qwen/qwen3-coder",
-  "Qwen3 235B A22B": "qwen/qwen3-235b-a22b",
-  "Qwen3-235B-A22B": "qwen/qwen3-235b-a22b",
+  "Gemini 3.1 Pro": "google/gemini-3.1-pro-preview",
   "Muse Wonder 1.0": "meta/muse-wonder",
   "Beam 1.0": "reflection/beam-1.0-501b-a23b"
 }

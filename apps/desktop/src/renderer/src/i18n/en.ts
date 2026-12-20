@@ -412,6 +412,8 @@ export const en: Messages = {
           "Imported: {{providersCreated}} providers added, {{providersUpdated}} updated; {{modelsCreated}} models added, {{modelsUpdated}} updated; {{agentsCreated}} agents added, {{agentsUpdated}} updated; {{searchCreated}} search services added, {{searchUpdated}} updated.",
         localDisabled:
           "{{count}} local MCP servers run a command on this computer, so they were imported disabled. Check their commands under Search before enabling them.",
+        executionCommandsSkipped:
+          "Skipped {{count}} execution command setting(s) for safety; configure them under Settings → Execution.",
         invalid: "This file is not a valid KM0 settings file.",
       },
     },

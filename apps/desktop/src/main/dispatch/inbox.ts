@@ -1,4 +1,5 @@
-import { mkdir, open, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
@@ -47,6 +48,7 @@ export interface InboxTask {
   report: InboxReport | null;
 }
 
+const LOCK_STALE_MS = 30_000;
 const fileName = (ref: string) => `${ref.replace(/[^\w.-]+/g, "--")}.json`;
 
 /** Every task in the inbox, oldest first; unreadable files are skipped. */
@@ -77,13 +79,15 @@ export async function findTask(dir: string, ref: string): Promise<InboxTask | nu
 export async function putTask(dir: string, task: InboxTask): Promise<void> {
   await mkdir(dir, { recursive: true });
   const path = join(dir, fileName(task.ref));
-  const temporary = `${path}.${process.pid}.tmp`;
+  const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
   await writeFile(temporary, `${JSON.stringify(task, null, 2)}\n`, "utf8");
   await rename(temporary, path);
 }
 
 export async function removeTask(dir: string, ref: string): Promise<void> {
-  await rm(join(dir, fileName(ref)), { force: true });
+  const name = fileName(ref);
+  await rm(join(dir, name), { force: true });
+  await rm(join(dir, `${name}.lock`), { force: true });
 }
 
 /** Drop every task a run left behind: the run is over, so no agent should take them any more. */
@@ -109,6 +113,11 @@ export async function updateTask(
       break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST" || attempt > 100) throw error;
+      const info = await stat(lock).catch(() => null);
+      if (info && Date.now() - info.mtimeMs > LOCK_STALE_MS) {
+        await rm(lock, { force: true });
+        continue;
+      }
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
   }

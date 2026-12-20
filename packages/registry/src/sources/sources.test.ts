@@ -74,6 +74,15 @@ describe("source parsers", () => {
       fetchedAt: "x",
       models: [
         {
+          id: "~a/model-latest",
+          name: "A: Model Latest",
+          created: 1_790_000_000,
+          contextLength: 1000,
+          pricing: { prompt: 0.000001, completion: 0.000002, cacheRead: null },
+          aa: { intelligence: 50, coding: null, engineering: 55, agentic: 40 },
+          designArena: [],
+        },
+        {
           id: "a/model",
           name: "A: Model",
           created: 1_790_000_000,

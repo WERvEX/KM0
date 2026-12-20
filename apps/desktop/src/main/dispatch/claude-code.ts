@@ -14,8 +14,10 @@ export interface AgentOutcome {
 
 export interface AgentRun {
   outcome: Promise<AgentOutcome>;
-  /** Stop it: the run is being cancelled. */
+  /** Stop it gracefully: the run is being cancelled. */
   stop(): void;
+  /** Force-kill the process tree when graceful stop times out. */
+  kill(): void;
 }
 
 export interface ClaudeCodeOptions {
@@ -253,6 +255,10 @@ export function runAgentProcess(options: AgentProcessOptions): AgentRun {
     stop() {
       stopped = true;
       killProcessTree(child, "SIGTERM");
+    },
+    kill() {
+      stopped = true;
+      killProcessTree(child, "SIGKILL");
     },
   };
 }

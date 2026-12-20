@@ -161,7 +161,11 @@ function ConfigSection() {
         summary.localServersDisabled > 0
           ? ` ${t("settings.general.config.localDisabled", { count: summary.localServersDisabled })}`
           : "";
-      setMessage({ ok: true, text: `${t("settings.general.config.imported", summary)}${disabled}` });
+      const skippedExec =
+        summary.executionCommandsSkipped > 0
+          ? ` ${t("settings.general.config.executionCommandsSkipped", { count: summary.executionCommandsSkipped })}`
+          : "";
+      setMessage({ ok: true, text: `${t("settings.general.config.imported", summary)}${disabled}${skippedExec}` });
     } catch (error) {
       setMessage({ ok: false, text: errorMessage(error) });
     } finally {

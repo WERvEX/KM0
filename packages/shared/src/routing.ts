@@ -123,6 +123,8 @@ export const TierModel = z.object({
   /** USD per million tokens, kept for cost estimates; null when unknown. */
   priceInPerMTok: z.number().nonnegative().nullable(),
   priceOutPerMTok: z.number().nonnegative().nullable(),
+  /** Unadjusted list/API output price used for prior ability fallback on unmatched subscription models. */
+  rawPriceOutPerMTok: z.number().nonnegative().nullable().optional(),
   /** Display label: where the model's ability sits among the user's models, unless the user set one. */
   tier: Tier,
   contextWindow: z.number().int().nullable(),

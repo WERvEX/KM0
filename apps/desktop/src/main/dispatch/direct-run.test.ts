@@ -263,15 +263,18 @@ describe("the MCP server's file tools stay in the worktree", () => {
     expect(await insideWorktree(root, "../x")).toBeNull();
     expect(await insideWorktree(root, ".git/config")).toBeNull();
     expect(await insideWorktree(root, ".GIT/config")).toBeNull();
+    expect(await insideWorktree(root, ".git./config")).toBeNull();
+    expect(await insideWorktree(root, ".git /config")).toBeNull();
     if (process.platform !== "win32") {
       expect(await insideWorktree(root, "escape/secret.txt")).toBeNull();
       expect(await insideWorktree(root, "dangling")).toBeNull();
     }
   });
 
-  it("prevents concurrent MCP clients from claiming the same task", async () => {
+  it("prevents concurrent MCP clients from claiming the same task and enforces claimedBy ownership", async () => {
     const root = mkdtempSync(join(tmpdir(), "km0-mcp-race-"));
     const worktree = mkdtempSync(join(tmpdir(), "km0-mcp-wt-"));
+    writeFileSync(join(worktree, "secret.txt"), "hello\n");
     const { putTask } = await import("./inbox");
     await putTask(root, {
       version: 1,
@@ -300,8 +303,51 @@ describe("the MCP server's file tools stay in the worktree", () => {
     const texts = [a.text, b.text];
     expect(texts.filter((t) => t.includes("Took task r1/01"))).toHaveLength(1);
     expect(texts.filter((t) => t.includes("No KM0 task is waiting"))).toHaveLength(1);
+
+    const other = a.text.includes("Took task r1/01") ? clientB : clientA;
+    const owner = a.text.includes("Took task r1/01") ? clientA : clientB;
+    const denied = await other.call("km0_read_file", { task_ref: "r1/01", path: "secret.txt" });
+    expect(denied.isError).toBe(true);
+    const allowed = await owner.call("km0_read_file", { task_ref: "r1/01", path: "secret.txt" });
+    expect(allowed.isError).toBe(false);
+    expect(allowed.text).toContain("hello");
+
     await clientA.close();
     await clientB.close();
+  });
+
+  it("recovers stale inbox lock files older than 30 seconds", async () => {
+    const { utimesSync } = await import("node:fs");
+    const root = mkdtempSync(join(tmpdir(), "km0-inbox-lock-"));
+    const { putTask, updateTask } = await import("./inbox");
+    await putTask(root, {
+      version: 1,
+      ref: "r1/01",
+      runId: "r1",
+      taskId: "01",
+      seq: 1,
+      title: "Locked",
+      projectTitle: "Demo",
+      agent: "claude_desktop",
+      model: null,
+      worktree: root,
+      branch: "km0/r1/01",
+      prompt: "Do it",
+      testCommand: null,
+      acceptance: [],
+      language: "en",
+      state: "waiting",
+      createdAt: new Date().toISOString(),
+      claimedAt: null,
+      report: null,
+    });
+    const lockPath = join(root, "r1--01.json.lock");
+    writeFileSync(lockPath, "stale");
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(lockPath, old, old);
+    const updated = await updateTask(root, "r1/01", (t) => ({ ...t, state: "claimed" }));
+    expect(updated?.state).toBe("claimed");
+    expect(existsSync(lockPath)).toBe(false);
   });
 });
 
@@ -839,6 +885,123 @@ describe("Phase 3: parallel DAG execution, conflict coordination and final integ
     judgeRun = cancelDuringJudge.run;
     expect((await cancelDuringJudge.run.exited).code).toBe(3);
     expect(report(cancelDuringJudge.runDir, "01")).toMatchObject({ failure_category: "cancelled" });
+  }, 15_000);
+
+  it("retries transient inline judge errors once, and fails task + blocks downstream on persistent errors", async () => {
+    const repo1 = gitRepo();
+    let calls1 = 0;
+    const transient = start(repo1, [task(1, "claude_code", [], null)], {
+      judge: async () => {
+        calls1 += 1;
+        if (calls1 === 1) throw new Error("transient glitch");
+        return { accepted: true, reason: "ok after retry", judgedBy: "test" };
+      },
+    });
+    expect((await transient.run.exited).code).toBe(0);
+    expect(calls1).toBe(2);
+    expect(report(transient.runDir, "01")).toMatchObject({ failure_category: null, solved_tier: "T2" });
+
+    const repo2 = gitRepo();
+    let calls2 = 0;
+    const persistent = start(repo2, [task(1, "claude_code", [], null), task(2, "claude_code", [1], null)], {
+      judge: async () => {
+        calls2 += 1;
+        throw new Error("judge down");
+      },
+    });
+    expect((await persistent.run.exited).code).toBe(1);
+    expect(calls2).toBe(2);
+    expect(report(persistent.runDir, "01")).toMatchObject({
+      failure_category: "error",
+      failure_detail: expect.stringContaining("judge down"),
+    });
+    expect(report(persistent.runDir, "02")).toMatchObject({ failure_category: "blocked", branch: null });
+  }, 15_000);
+
+  it("stops cleanly when a STOP file appears in the run directory", async () => {
+    const repo = gitRepo();
+    process.env.FAKE_CLAUDE_DELAY_MS = "5000";
+    try {
+      const { run, runDir } = start(repo, [task(1, "claude_code", [], null), task(2, "claude_code", [1], null)]);
+      for (let i = 0; i < 200; i += 1) {
+        const events = existsSync(join(runDir, "progress.jsonl")) ? progress(runDir) : [];
+        if (events.some((e) => e.event === "task_started")) break;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      writeFileSync(join(runDir, "STOP"), "stop\n");
+      expect((await run.exited).code).toBe(3);
+      expect(report(runDir, "01")).toMatchObject({ failure_category: "cancelled" });
+      expect(report(runDir, "02")).toMatchObject({ failure_category: "cancelled" });
+    } finally {
+      delete process.env.FAKE_CLAUDE_DELAY_MS;
+    }
+  }, 15_000);
+
+  it("accepts a resolved Markdown file containing Setext ======= underline", async () => {
+    const scriptDir = mkdtempSync(join(tmpdir(), "km0-custom-claude-"));
+    const script = join(scriptDir, "claude.mjs");
+    writeFileSync(
+      script,
+      `
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+let prompt = "";
+for await (const chunk of process.stdin) prompt += chunk;
+const seq = prompt.match(/km0\\/[\\w.-]+\\/(\\d+)/)?.[1] ?? "00";
+const say = (e) => process.stdout.write(JSON.stringify(e) + "\\n");
+say({ type: "system", subtype: "init", session_id: "s", model: "m", cwd: process.cwd(), tools: ["Write"] });
+if (prompt.includes("KM0_MERGE_CONFLICT")) {
+  writeFileSync(join(process.cwd(), "app.txt"), "Title\\n=======\\nmerged content\\n");
+} else {
+  writeFileSync(join(process.cwd(), "app.txt"), "Title\\n=======\\nline from " + seq + "\\n");
+}
+say({ type: "result", subtype: "success", is_error: false, total_cost_usd: 0.01, num_turns: 1, usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }, result: "done" });
+`,
+    );
+    const repo = gitRepo();
+    const { run, runDir, runId } = start(repo, [task(1, "claude_code", [], null), task(2, "claude_code", [], null)], {
+      claudeCommand: [process.execPath, script],
+      maxConcurrency: 2,
+      resolveConflicts: true,
+    });
+    expect((await run.exited).code).toBe(0);
+    const summary = JSON.parse(readFileSync(join(runDir, "summary.json"), "utf8"));
+    expect(summary.integration).toMatchObject({ branch: `km0/${runId}/final`, status: "ready" });
+    expect(execSync(`git show km0/${runId}/final:app.txt`, { cwd: repo, encoding: "utf8" })).toContain("=======");
+  }, 15_000);
+
+  it("rejects merge resolution that aborted and reset --hard to otherBranch without keeping beforeHead", async () => {
+    const scriptDir = mkdtempSync(join(tmpdir(), "km0-bad-merge-"));
+    const script = join(scriptDir, "claude.mjs");
+    writeFileSync(
+      script,
+      `
+import { execSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+let prompt = "";
+for await (const chunk of process.stdin) prompt += chunk;
+const seq = prompt.match(/km0\\/[\\w.-]+\\/(\\d+)/)?.[1] ?? "00";
+const say = (e) => process.stdout.write(JSON.stringify(e) + "\\n");
+say({ type: "system", subtype: "init", session_id: "s", model: "m", cwd: process.cwd(), tools: ["Write"] });
+if (prompt.includes("KM0_MERGE_CONFLICT")) {
+  const other = prompt.match(/merging \`([^\`]+)\`/)?.[1];
+  execSync("git merge --abort && git reset --hard " + other, { stdio: "ignore" });
+} else {
+  writeFileSync(join(process.cwd(), "app.txt"), "conflict line from " + seq + "\\n");
+}
+say({ type: "result", subtype: "success", is_error: false, total_cost_usd: 0.01, num_turns: 1, usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }, result: "done" });
+`,
+    );
+    const repo = gitRepo();
+    const { run, runDir } = start(repo, [task(1, "claude_code", [], null), task(2, "claude_code", [], null)], {
+      claudeCommand: [process.execPath, script],
+      maxConcurrency: 2,
+      resolveConflicts: true,
+    });
+    expect((await run.exited).code).toBe(1);
+    const summary = JSON.parse(readFileSync(join(runDir, "summary.json"), "utf8"));
+    expect(summary.integration).toMatchObject({ status: "conflict", commit: null });
   }, 15_000);
 });
 

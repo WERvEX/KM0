@@ -104,6 +104,7 @@ export class ConfigService {
         agentsUpdated: 0,
         agentsCreated: 0,
         localServersDisabled: 0,
+        executionCommandsSkipped: 0,
         rolesSet: false,
       };
 
@@ -136,14 +137,50 @@ export class ConfigService {
       const modelId = (name: string | null) =>
         name === null ? null : (models.find((m) => m.name === name)?.id ?? null);
       const router = modelId(bundle.roles.router ?? null);
-      if (router !== null) {
-        this.settings.setRoles({ router, planner: modelId(bundle.roles.planner ?? null) });
+      const planner = modelId(bundle.roles.planner ?? null);
+      if (router !== null || planner !== null) {
+        const currentRoles = this.settings.getRoles();
+        this.settings.setRoles({
+          router: router ?? currentRoles.router,
+          planner: planner ?? (bundle.roles.planner === null ? null : currentRoles.planner),
+        });
         summary.rolesSet = true;
       }
 
       this.settings.setPreferences(bundle.preferences);
       if (bundle.routingRules !== undefined) this.settings.setRoutingRules(bundle.routingRules);
-      if (bundle.execution && this.options?.execution) this.options.execution.setSettings(bundle.execution);
+      if (bundle.execution && this.options?.execution) {
+        const current = this.options.execution.getSettings();
+        const incoming = bundle.execution;
+        const safe = { ...incoming };
+        const stringFields = [
+          "runnerCommand",
+          "claudeCommand",
+          "codexCommand",
+          "customTemplate",
+          "customCwd",
+          "configFile",
+        ] as const;
+        let skippedCustomTemplate = false;
+        for (const field of stringFields) {
+          if (incoming[field] !== null && incoming[field] !== current[field]) {
+            safe[field] = current[field];
+            summary.executionCommandsSkipped += 1;
+            if (field === "customTemplate") skippedCustomTemplate = true;
+          }
+        }
+        if (
+          Object.keys(incoming.customEnv).length > 0 &&
+          JSON.stringify(incoming.customEnv) !== JSON.stringify(current.customEnv)
+        ) {
+          safe.customEnv = current.customEnv;
+          summary.executionCommandsSkipped += 1;
+        }
+        if (incoming.kind === "custom" && skippedCustomTemplate) {
+          safe.kind = current.kind;
+        }
+        this.options.execution.setSettings(safe);
+      }
 
       const order: string[] = [];
       for (const agent of bundle.agents) {

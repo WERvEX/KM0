@@ -122,6 +122,8 @@ export const ImportSummary = z.object({
   agentsCreated: z.number().int(),
   /** Imported local MCP servers left disabled: they run a command, so the user enables them by hand. */
   localServersDisabled: z.number().int(),
+  /** Imported execution commands/paths skipped for safety until configured under Settings → Execution. */
+  executionCommandsSkipped: z.number().int().default(0),
   rolesSet: z.boolean(),
 });
 export type ImportSummary = z.infer<typeof ImportSummary>;

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { DiscussionLlm } from "@km0/core";
 import type { LlmRole } from "@km0/shared";
 
@@ -52,6 +53,7 @@ export class Cassette {
 
   save(): void {
     if (!this.path) return;
+    mkdirSync(dirname(this.path), { recursive: true });
     const lines = [...this.answers.values()].sort(
       (a, b) => a.caseId.localeCompare(b.caseId) || a.key.localeCompare(b.key),
     );

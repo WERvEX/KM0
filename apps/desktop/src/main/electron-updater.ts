@@ -78,8 +78,11 @@ function fakeUpdater(version: string): UpdaterPort {
   };
 }
 
-/** Whether the running macOS app carries a valid code signature. */
+/** Whether the running macOS app carries a valid non-ad-hoc code signature. */
 function signed(): boolean {
   const bundle = app.getPath("exe").replace(/\/Contents\/MacOS\/[^/]+$/, "");
-  return spawnSync("codesign", ["--verify", "--deep", bundle]).status === 0;
+  const verify = spawnSync("codesign", ["--verify", "--deep", bundle]);
+  if (verify.status !== 0) return false;
+  const info = spawnSync("codesign", ["-dv", bundle], { encoding: "utf8" });
+  return /^Authority=/m.test(info.stderr ?? "");
 }

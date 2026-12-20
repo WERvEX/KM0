@@ -39,7 +39,7 @@ function shiftMonths(date: string, months: number): string {
 }
 
 export function build(snapshots: Snapshots, tables: Tables): Built {
-  const catalog = snapshots.openrouter.models;
+  const catalog = snapshots.openrouter.models.filter((model) => !model.id.startsWith("~"));
   const aligned = align(snapshots.parsed, catalog, tables);
   const result = fitPrior(aligned.observations, tables.columns, DEFAULT_FIT);
   const difficulty = fitDifficulty(snapshots.swebench);

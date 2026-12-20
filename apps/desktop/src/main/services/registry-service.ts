@@ -17,10 +17,14 @@ interface Stored {
   importedAt: string;
 }
 
+function compareRegistry(a: ModelRegistry, b: ModelRegistry): number {
+  return a.dataDate.localeCompare(b.dataDate) || a.generatedAt.localeCompare(b.generatedAt);
+}
+
 /**
  * The model registry in use. KM0 ships one; a newer one can be downloaded or imported from a file
- * and is kept in the database. Whichever has the newer leaderboard data wins, so installing a newer
- * KM0 never leaves the user on stale downloaded data.
+ * and is kept in the database. Whichever has the newer leaderboard data (or generation time on the
+ * same date) wins, so installing a newer KM0 never leaves the user on stale downloaded data.
  */
 export class RegistryService {
   private cache: { registry: ModelRegistry; origin: Origin; importedAt: string | null } | null = null;
@@ -35,7 +39,7 @@ export class RegistryService {
     if (this.cache) return this.cache;
     const stored = this.readStored();
     this.cache =
-      stored && stored.registry.dataDate >= this.bundled.dataDate
+      stored && compareRegistry(stored.registry, this.bundled) >= 0
         ? stored
         : { registry: this.bundled, origin: "bundled", importedAt: null };
     return this.cache;
@@ -83,7 +87,7 @@ export class RegistryService {
       });
     }
     const registry = parse(text);
-    if (registry.dataDate <= this.current().registry.dataDate) return { status: "current", info: this.info() };
+    if (compareRegistry(registry, this.current().registry) <= 0) return { status: "current", info: this.info() };
     this.store(registry, "downloaded");
     return { status: "updated", info: this.info() };
   }
@@ -91,7 +95,7 @@ export class RegistryService {
   /** Use a registry from a file, rejecting one older than the bundled registry before overwriting stored data. */
   import(text: string): RegistryInfo {
     const parsed = parse(text);
-    if (parsed.dataDate < this.bundled.dataDate) {
+    if (compareRegistry(parsed, this.bundled) < 0) {
       throw new AppError("validation", "This registry is older than the one shipped with KM0, so it is not used.");
     }
     this.store(parsed, "imported");

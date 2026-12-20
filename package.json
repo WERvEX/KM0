@@ -23,7 +23,7 @@
     "e2e": "playwright test",
     "e2e:update:build": "node e2e-packaged/build.mjs",
     "e2e:update": "playwright test -c e2e-packaged/playwright.config.ts",
-    "registry:fetch": "pnpm --filter @km0/registry fetch",
+    "registry:fetch": "pnpm --filter @km0/registry run fetch",
     "registry:build": "pnpm --filter @km0/registry build",
     "eval:replay": "pnpm --filter @km0/eval replay",
     "eval:record": "pnpm --filter @km0/eval record"

@@ -179,12 +179,15 @@ km0/agents/km0.mdc
 | Agent | 项目说明文件 | 启动方式 | 核实情况（2026-10） |
 | --- | --- | --- | --- |
 | Claude Code | `CLAUDE.md`（没有 CLAUDE.md 时也读 AGENTS.md） | `claude --model <模型> -p "<提示>"` | 官方文档 |
+| Claude Desktop | 通过 MCP 读取任务与 `km0/upstream.md` | 内置 MCP 服务器（`km0-mcp.cjs`） | 实测 / e2e |
 | Codex | `AGENTS.md` | `codex exec -m <模型> -s workspace-write "<提示>"` | 官方文档 |
 | Cursor | `.cursor/rules/km0.mdc`（`alwaysApply: true`）；也读 AGENTS.md | `agent -p "<提示>" --model <模型>`，或在编辑器中粘贴 | 官方文档 |
 | Pi | `AGENTS.md`（也读 CLAUDE.md） | `pi -p "<提示>" --model <provider/模型>`；包名 `@earendil-works/pi-coding-agent` | 仓库文档 |
 | DSH（DeepSeek Harness） | `AGENTS.md`（也读 CLAUDE.md） | `npx @deepseek-ai/dsh headless "<提示>"`，或 `dsh web` 中粘贴；没有模型参数，在设置中选 | 仓库源码；0.x 候选版 |
 | ZCode | `AGENTS.md` | 桌面端粘贴，或 `zcode --prompt "<提示>" --mode build`（不写 `--mode` 默认 yolo）；模型在设置中选 | 仓库源码 |
 | 通用 | 无 | 粘贴任务文件 | 兜底 |
+
+KM0 共内置 8 个预设 Agent（`PRESET_AGENT_IDS`），另支持用户定义任意自定义 Agent。
 
 ### 模型注册表（正式版 R2）
 
@@ -208,26 +211,28 @@ km0/agents/km0.mdc
 
 网页调试版不能启动本地程序，执行入口显示为不可用并说明原因。
 
-### 直接交给 Agent（1.1）
+### 直接交给 Agent（1.1–1.2）
 
-第三种执行方式。KM0 只负责规划每个任务由哪个 Agent 的哪个模型来做，然后把任务原样交给它；执行中不切换模型（Runner 仍然按自己的规则切换）。目前能直接交付的 Agent 是 Claude Code、Claude Desktop 和 Codex（`DIRECT_AGENTS`），其他 Agent 的任务在预检里列出、阻止开始。
+第三种执行方式。KM0 按 DAG 依赖并行调度每个任务，先交给路由选出的 Agent × 模型，测试或内联 EARS 验收未通过时先原位修复，再沿升级链（含跨 Agent）升档重做。目前能直接交付的 Agent 是 Claude Code、Claude Desktop 和 Codex（`DIRECT_AGENTS`），其他 Agent 的任务在预检里列出、阻止开始。
 
 - **执行过程**（`apps/desktop/src/main/dispatch/direct-run.ts`，在主进程里运行）：
-  1. 按依赖顺序，给每个任务在运行目录下建 worktree，分支 `km0/<run_id>/<NN>`。有依赖的任务从第一个上游分支开始，再依次合并其他上游分支，冲突就标为“阻塞”。
-  2. 把交接包的 `km0/` 复制进 worktree，交给 Agent。
-  3. Agent 结束后，把剩下的改动（不含 `km0/`）提交到任务分支，有测试命令就运行。
-  4. 写报告（`report_version: 2`，多一个 `agent` 字段，`attempts[].agent` 也记下），然后删掉 worktree，保留分支。
+  1. **并行 DAG 调度**：按依赖关系动态调度互不依赖的就绪任务并发执行（`maxConcurrency`，默认 3，范围 1–6）。每个任务在运行目录下建独立 worktree，分支 `km0/<run_id>/<NN>`；有多个上游时依次合并上游分支。
+  2. **合并冲突协调**：多上游合并或最终集成冲突时，若启用 `resolveConflicts`（默认开启），自动调度可用的最强 CLI Agent（Claude Code / Codex）以 `KM0_MERGE_CONFLICT` 提示词解决冲突，随后校验冲突标记已清除且（若 Agent 自行提交）原 `HEAD` 与待合并分支均为祖先并剥离误提交的 `km0/`，否则回滚并阻塞/报告冲突。
+  3. **上下文交接**：把交接包的 `km0/` 复制进 worktree，并写入上游任务的结构化交接说明 `km0/upstream.md`（来自 `handoffs/<NN>.json`）。
+  4. **测试、内联 EARS 验收与自愈**：Agent 结束后提交剩余改动（不含 `km0/`），有测试命令就运行。若启用内联 EARS 验收门，在解锁下游前用规划模型评审改动（临时异常重试 1 次，持续失败则判任务失败并阻塞下游）。测试或验收不通过时，自动化 CLI 任务先带反馈做原位修复（`KM0_REPAIR`，默认最多 1 次）；仍失败或出错则重置回基线并沿 `task.escalations`（含跨 Agent）升级重做。
+  5. **最终集成分支**：所有任务完成后，把所有并行叶子分支集成为 `km0/<run_id>/final`，写出 `diffs/final.diff`（如配置了 `repoTestCommand` 则在该分支上验证），并在运行面板中提供查看差异、合并和检出操作。
+  6. **报告与停止**：写报告（`report_version: 2`，记录 `agent`、`attempts[].agent` / `purpose`、`escalations[].from_agent` / `to_agent` 及 `handoff`），删掉 worktree，保留分支；运行目录内轮询 `STOP` 文件（每 500 ms）以支持与 KM0 Runner 一致的优雅停止。
 
-  运行目录里的 `progress.jsonl`、`reports/`、`diffs/`、`summary.json`、`STOP` 和退出码（0、1、3）都和 KM0 Runner 一样，所以面板、停止、导入、验收、本地记录和重做都不用区分执行方式。新增的进度事件是 `task_waiting`（等待领取）和 `task_claimed`。
+  运行目录里的 `progress.jsonl`、`reports/`、`diffs/`、`summary.json`、`acceptance.jsonl`、`handoffs/`、`STOP` 和退出码（0、1、3）与 KM0 Runner 对齐。进度事件除 `task_waiting` / `task_claimed` 外，还包括 `task_judged`、`task_escalated` 和 `integration_finished`。
 - **Claude Code**（`dispatch/claude-code.ts`）：
-  - 命令：`claude -p --output-format stream-json --verbose --permission-mode acceptEdits --model <模型> [--max-budget-usd <剩余预算>] --allowedTools …`，提示词从 stdin 传入。
+  - 命令：`claude -p --output-format stream-json --verbose --permission-mode acceptEdits --model <模型> [--max-budget-usd <剩余预算>] --allowedTools …`，提示词从 stdin 传入。剩余预算按活跃的 Claude Code 任务数均分。
   - 读输出：每次工具调用算一步，并写进“最近的输出”；`result` 事件给出花费、token 用量和是否出错。
-  - 停止：结束整个进程组，Windows 上用 `taskkill /T`。
+  - 停止：支持优雅 `stop()`（SIGTERM）与强制 `kill()`（SIGKILL），结束整个进程组，Windows 上用 `taskkill /T`。
   - 登录：服务商有 Key 或地址时，通过 `ANTHROPIC_API_KEY`、`ANTHROPIC_BASE_URL` 传入；没有时用 Claude Code 自己的登录，设置页提示用户自行确认订阅条款。
 - **Claude Desktop**：预置 Agent，默认不启用，能用的模型和 Claude Code 一样，由用户在路由表里手动指定。
-  - 执行到它的任务时，KM0 在数据文件夹的 `dispatch/` 里写一个任务文件（`dispatch/inbox.ts`）并等待回报。
+  - 执行到它的任务时，KM0 在数据文件夹的 `dispatch/` 里写一个任务文件（`dispatch/inbox.ts`，使用随机临时文件名与过期 `.lock` 恢复）并等待回报。
   - Claude Desktop 通过 KM0 的 MCP 服务器（`src/mcp/server.ts`）调用 `km0_next_task` 领取任务，用 `km0_list_files`、`km0_read_file`、`km0_write_file`、`km0_delete_file` 修改，用 `km0_run_tests` 跑测试，最后 `km0_report`。
-  - 这些文件工具只能访问任务的 worktree：不能用 `..` 跳出，不能碰 `.git`，符号链接按真实路径检查。
+  - 权限与路径边界：所有文件工具只能访问任务的 worktree，不能用 `..` 跳出，拒绝 `.git` 及其 Windows 变体（`.git.` / `.git `），符号链接按真实路径检查，且只允许领取该任务的 MCP 会话（`claimedBy`）访问。
   - MCP 服务器是一个独立的脚本（esbuild 打包成 `out/mcp/km0-mcp.cjs`，安装包里放在 asar 之外的 `resources/km0-mcp.cjs`），由 KM0 自己的可执行文件以 `ELECTRON_RUN_AS_NODE=1` 运行；它不碰数据库，只读写 `dispatch/`。“设置 → 执行”给出要加进 `claude_desktop_config.json` 的片段，以及交互式 Claude Code 用的 `claude mcp add` 命令。
 - **Codex**（`dispatch/codex.ts`）：
   - 命令：`codex exec --json --sandbox workspace-write --model <模型> -`，提示词从 stdin 传入，与 Claude Code 共用进程执行器。
@@ -286,11 +291,14 @@ km0/
 ├─ packages/core     领域逻辑与模型网关（纯 TS）
 ├─ packages/shared   zod schema、IPC 契约、共享类型
 ├─ packages/registry 模型注册表：抓取榜单、对齐名字、拟合能力先验（见其 README）
+├─ packages/eval     离线评测：拆解保留率与验收评审一致性（录制回放）
 ├─ apps/desktop
-│  ├─ src/main       主进程：数据库、设置、IPC 处理
+│  ├─ src/main       主进程：数据库、设置、IPC 处理、dispatch 执行器
+│  ├─ src/mcp        独立 MCP 服务器（km0-mcp.cjs，供 Claude Desktop 调用）
 │  ├─ src/preload    只暴露契约里定义的 API
-│  └─ src/renderer   React 界面
-└─ e2e/              Playwright 端到端测试
+│  ├─ src/renderer   React 界面
+│  └─ src/web        网页调试版入口（sql.js + IndexedDB）
+└─ e2e/              Playwright 端到端测试与更新测试
 ```
 
 ## 数据模型与 IPC 接口
@@ -300,6 +308,7 @@ km0/
 | 表 | 说明 |
 | --- | --- |
 | `projects` | 一次任务就是一个项目：标题、描述、通道、阶段、仓库路径、分发策略档位、预算 |
+| `stage_states` | 每个项目的各阶段状态 |
 | `question_rounds` | 每轮问题与回答，提交时校验轮次 |
 | `decisions` | 决策账本：值、来源、理由、备选、依赖、是否需复核 |
 | `documents` | PRD、技术方案、精简版的各个版本；每版存渲染好的 Markdown 和各小节（正文、是否手动编辑、写作时依据的决策值） |
@@ -311,6 +320,7 @@ km0/
 | `agents` | 预设和自定义 Agent：启用、偏好、擅长的能力；自定义 Agent 还有项目说明文件、启动命令模板、能接的接口格式和本家厂商 |
 | `agent_models` | 每个 Agent 能用哪些模型 |
 | `runs` | KM0 启动的执行：执行方式、状态、运行目录、只重做的任务和所基于的运行、退出码、错误、花费、最后几行输出、导入后的 Runner 运行 |
+| `runner_runs` / `runner_results` | 导入的运行批次及各任务报告、差异、验收结果与人工覆盖 |
 | `run_records` | 本机的运行记录：注册表模型、Agent、是否本家、能力类别、难度段、是否通过、权重、来源（手动 / 验收），只在本机，用来修正能力先验 |
 | `model_registry` | 下载或导入的模型注册表（比内置的新时才使用） |
 | `llm_calls` | 调用日志：用途、token、成本、耗时、错误 |
@@ -318,7 +328,7 @@ km0/
 
 `question_rounds.research_json` 保存技术选型轮次的查证结果，`projects.repo_scan_json` 保存仓库扫描结果。
 
-IPC 通道定义在 `packages/shared/src/ipc.ts`，主进程按 zod schema 校验参数后再调用处理函数。主进程向界面推送的事件（目前只有文档生成进度）走单独的 `km0:event` 通道，约每 80 ms 合并一次：
+IPC 通道定义在 `packages/shared/src/ipc.ts`，主进程按 zod schema 校验参数后再调用处理函数。主进程向界面推送的事件走单独的 `km0:event` 通道，约每 80 ms 合并一次：
 
 | 通道 | 用途 |
 | --- | --- |
@@ -329,10 +339,11 @@ IPC 通道定义在 `packages/shared/src/ipc.ts`，主进程按 zod schema 校�
 | `routing.*` / `task.override` | 读取路由结果；拆任务并路由；设置项目的策略档位和预算；覆盖或恢复某个任务的策略档位和组合 |
 | `task.record` / `task.clearFailures` | 记一次通过或失败（同一组合失败 2 次沿升级链往上）；清除失败记录 |
 | `handoff.build` | 按当前路由生成交接包（zip 在界面里打包，用 `files.save` 保存） |
-| `execution.*` | 执行方式的设置；检测 Runner 和 pi；执行前检查；开始、停止、列出执行（进度通过 `execution.update` 事件推送） |
+| `runner.*` | 导入运行结果、列出运行、验收评审、人工覆盖判定、写回 `acceptance.jsonl` |
+| `execution.*` | 执行方式的设置；检测 Runner、pi、Claude Code 和 Codex；执行前检查；开始、停止、列出执行；查看 `final` 差异（`execution.diff`）及合并或检出集成分支（`execution.integrate`）；进度通过 `execution.update` 事件推送 |
 | `update.*` | 应用内更新：状态、检查、下载、重启安装（状态通过 `update.state` 事件推送） |
 | `project.setRepo` / `app.quit` | 给已有项目关联仓库；关闭窗口时停止还在进行的执行并退出 |
-| `settings.*` | 服务商与模型（含连接测试、按名字搜索榜单模型、清除本地记录）、角色、Agent 启用与排序、能用的模型、自定义 Agent、搜索服务与测试、偏好、配置导入导出（v2 格式，仍能读 0.1 的 v1 文件） |
+| `settings.*` | 服务商与模型（含连接测试、按名字搜索榜单模型、清除本地记录）、角色、Agent 启用与排序、能用的模型、自定义 Agent、搜索服务与测试、偏好、配置导入导出（v2 格式，仍能读 0.1 的 v1 文件；导入跳过不信任的外部执行命令与环境变量） |
 | `registry.*` | 模型注册表的信息、更新、导入、恢复内置数据、厂商列表 |
 | `repo.pick` / `repo.scan` | 选择文件夹；只读扫描本地仓库 |
 | `files.*` / `folder.answer` | 桌面版 KM0 自己的文件浏览器：列目录、读取导入的文件、保存导出的文件、在文件夹中显示；回答主进程发来的 `folder.request` |
@@ -352,7 +363,7 @@ IPC 通道定义在 `packages/shared/src/ipc.ts`，主进程按 zod schema 校�
 - `pnpm lint` 里的 `scripts/check-ui-rules.mjs` 拦截 `alert`、`confirm`、`prompt`、Electron `dialog`、系统通知、离开页面提示和例外文件之外的浏览器文件选择；端到端测试把 Electron 的 `dialog` 换成一调用就失败的桩，页面出现原生弹窗也算失败。
 - `e2e/ui.spec.ts` 在两种窗口、两种语言、两种主题下逐个打开主要界面，检查布局（横向滚动、文字截断、按钮折行、多余的滚动条）和 axe 可访问性（含对比度），并把截图集写到 `test-results/ui/`。颜色令牌按 WCAG AA 设定，在面板和 15% 的同色底上都不低于 4.5:1。
 
-配置导入导出：导出为一个 `km0-config` JSON 文件，包含模型配置、角色（按名称引用）、Agent 启用顺序、擅长的能力与模型目录、搜索服务和界面偏好；默认不含密钥，勾选后以明文写入。导入按名称合并，已有的更新、没有的新建，不删除任何配置，文件里没有密钥时保留本机已存的密钥。
+配置导入导出：导出为一个 `km0-config` JSON 文件，包含模型配置、角色（按名称引用）、Agent 启用顺序、擅长的能力与模型目录、搜索服务、路由规则、执行设置和界面偏好；默认不含密钥，勾选后以明文写入。导入按名称合并，已有的更新、没有的新建，不删除任何配置，文件里没有密钥时保留本机已存的密钥；出于安全考虑，不同的外部执行命令、自定义命令模板、工作目录、配置文件路径和自定义环境变量会被跳过并在摘要中提示。
 
 ## 分阶段实施计划
 
@@ -366,7 +377,7 @@ IPC 通道定义在 `packages/shared/src/ipc.ts`，主进程按 zod schema 校�
 | P5 界面 | 完整工作区、问题卡、决策账本、文档页、路由表、交接面板、设置页 | 端到端走完一条完整通道并截图；**完成后暂停，请用户确认界面** |
 | P6 收尾 | 技术选型查证（Bocha / MCP）、仓库扫描、配置导入导出、README | 全量测试通过；三平台安装包 |
 
-P0–P6 已完成，0.1.0 已发布；之后接入了 KM0 Runner 与验收（见“Agent 交接”一节）。正式版的阶段 R0–R6 见 [ROADMAP-1.0.md](ROADMAP-1.0.md)，1.0 已发布；1.1 的规划见 [ROADMAP-1.1.md](ROADMAP-1.1.md)，1.1 已发布。
+P0–P6 已完成，0.1.0 已发布；之后接入了 KM0 Runner 与验收（见“Agent 交接”一节）。正式版的阶段 R0–R6 见 [ROADMAP-1.0.md](ROADMAP-1.0.md)，1.0 已发布；1.1 的规划见 [ROADMAP-1.1.md](ROADMAP-1.1.md)，1.1 已发布；1.2 引入了 `handoffs/<NN>.json` 与 `km0/upstream.md` 交接说明、内联 EARS 验收门与 `KM0_REPAIR`/跨 Agent 升级、并行 DAG 调度、多分支冲突协调与 `km0/<run_id>/final` 集成分支，已发布 1.2.1。
 
 ## 风险
 

@@ -8,10 +8,10 @@ const abilities = Object.fromEntries(AbilityKind.options.map((kind) => [kind, { 
   Estimate
 >;
 
-function registry(dataDate: string, models = 1): ModelRegistry {
+function registry(dataDate: string, models = 1, generatedAt = `${dataDate}T00:00:00Z`): ModelRegistry {
   return {
     schemaVersion: 1,
-    generatedAt: `${dataDate}T00:00:00Z`,
+    generatedAt,
     dataDate,
     sources: [
       {
@@ -71,6 +71,26 @@ describe("RegistryService", () => {
     expect(result.status).toBe("updated");
     expect(result.info).toMatchObject({ origin: "downloaded", dataDate: "2026-11-02", models: { total: 3 } });
     expect(urls).toEqual([REGISTRY_UPDATE_URL, REGISTRY_UPDATE_URL]);
+  });
+
+  it("accepts a same-dataDate rebuild with a newer generatedAt and prefers newer bundled builds", async () => {
+    let served = registry("2026-10-01", 2, "2026-10-01T12:00:00Z");
+    const db = openDatabase(":memory:");
+    const service = new RegistryService(db, registry("2026-10-01", 1, "2026-10-01T06:00:00Z"), async () =>
+      JSON.stringify(served),
+    );
+    expect((await service.update()).status).toBe("updated");
+    expect(service.info()).toMatchObject({ origin: "downloaded", generatedAt: "2026-10-01T12:00:00Z" });
+    served = registry("2026-10-01", 2, "2026-10-01T12:00:00Z");
+    expect((await service.update()).status).toBe("current");
+
+    // Installing a newer bundled build on the same dataDate supersedes the older stored snapshot.
+    const upgraded = new RegistryService(db, registry("2026-10-01", 3, "2026-10-01T18:00:00Z"), async () => "");
+    expect(upgraded.info()).toMatchObject({
+      origin: "bundled",
+      generatedAt: "2026-10-01T18:00:00Z",
+      models: { total: 3 },
+    });
   });
 
   it("rejects files that are not a registry or have another format version", () => {

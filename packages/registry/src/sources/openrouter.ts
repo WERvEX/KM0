@@ -60,7 +60,7 @@ export async function fetchOpenRouter(): Promise<OpenRouterRaw> {
   const models = data
     // Text models only; batch and free variants repeat a model at another price.
     .filter((model) => (model.architecture?.output_modalities ?? ["text"]).includes("text"))
-    .filter((model) => !/:(batch|free|extended|beta|thinking)$/.test(model.id))
+    .filter((model) => !model.id.startsWith("~") && !/:(batch|free|extended|beta|thinking)$/.test(model.id))
     .map(
       (model): OpenRouterModel => ({
         id: model.id,
@@ -90,6 +90,7 @@ export async function fetchOpenRouter(): Promise<OpenRouterRaw> {
 export function parseOpenRouter(raw: OpenRouterRaw): ParsedSource {
   const entries: Entry[] = [];
   for (const model of raw.models) {
+    if (model.id.startsWith("~")) continue;
     const date = isoDate(model.created * 1000);
     const add = (column: string, value: number | null) => {
       if (value !== null) entries.push({ model: model.id, agent: null, column, value, se: null, effort: null, date });

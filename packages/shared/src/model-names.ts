@@ -41,7 +41,7 @@ export function nameWords(raw: string, remove: WordOptions = {}): string[] {
   // A Hugging Face link names the model by its last path segment.
   name = name.replace(/^https?:\/\/[^/]+\/[^/]+\//, "");
   // "MoonshotAI: Kimi K3.1 Pro" → "Kimi K3.1 Pro"; "anthropic/claude-opus-5.5" → "claude-opus-5.5".
-  name = name.replace(/^[^:/]{1,40}:\s+/, "").replace(/^[\w.-]+\//, "");
+  name = name.replace(/^[^:/]{1,40}:\s+/, "").replace(/^~?[\w.-]+\//, "");
   // Notes in brackets: effort levels, harnesses, thinking budgets.
   name = name.replace(/\[[^\]]*\]|\([^)]*\)/g, " ");
   // Dates become one token, so "2025-08-07" is not mistaken for version numbers below.

@@ -51,6 +51,7 @@ export function tierModel(agent: Pick<AgentConfig, "nativeVendors">, model: Mode
     price: model.effective,
     priceInPerMTok: model.effective.input,
     priceOutPerMTok: model.effective.output,
+    rawPriceOutPerMTok: model.priceOutPerMTok,
     tier: model.tier,
     contextWindow: model.contextWindow,
   };

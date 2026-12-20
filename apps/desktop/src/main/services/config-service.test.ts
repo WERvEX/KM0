@@ -88,6 +88,7 @@ describe("ConfigService", () => {
       agentsUpdated: 8,
       agentsCreated: 1,
       localServersDisabled: 0,
+      executionCommandsSkipped: 0,
       rolesSet: true,
     });
     const names = (id: number | null) => target.settings.listModels().find((model) => model.id === id)?.name;
@@ -265,5 +266,81 @@ describe("ConfigService", () => {
     expect(secondSummary.agentsCreated).toBe(0);
     expect(secondSummary.agentsUpdated).toBe(bundle.agents.length);
     expect(app.settings.listModels().find((m) => m.name === "Fast")?.contextWindowOverride).toBe(128_000);
+  });
+
+  it("skips untrusted execution commands on import while allowing safe fields and planner-only roles", () => {
+    const app = configured();
+    const routing = new RoutingService(
+      app.db,
+      () => {
+        throw new Error("unused");
+      },
+      () => "en",
+      app.agents,
+    );
+    const runner = new RunnerService(
+      app.db,
+      {
+        pick: async () => null,
+        open: async () => {
+          throw new Error("unused");
+        },
+      },
+      routing,
+      () => {
+        throw new Error("unused");
+      },
+      () => "en",
+      () => "x",
+    );
+    const execution = new ExecutionService(
+      app.db,
+      null,
+      app.settings,
+      routing,
+      new HandoffService(app.db, routing, () => "en"),
+      runner,
+      () => "en",
+      "runs",
+    );
+    execution.setSettings({
+      ...execution.getSettings(),
+      kind: "direct",
+      claudeCommand: "claude",
+      codexCommand: "codex",
+      directConcurrency: 2,
+    });
+    const config = new ConfigService(app.settings, app.agents, app.search, () => "2026-10-18T00:00:00Z", {
+      db: app.db,
+      execution,
+    });
+    const bundle = config.export(false);
+    if (!bundle.execution) throw new Error("expected execution settings in bundle");
+    bundle.roles = { router: null, planner: "Fast" };
+    bundle.execution = {
+      ...bundle.execution,
+      kind: "custom",
+      claudeCommand: "claude",
+      codexCommand: "evil-codex",
+      runnerCommand: "evil-runner",
+      customTemplate: "evil-template",
+      customEnv: { EVIL: "1" },
+      directConcurrency: 5,
+    };
+
+    const summary = config.import(bundle);
+    expect(summary.executionCommandsSkipped).toBe(4);
+    expect(summary.rolesSet).toBe(true);
+    expect(execution.getSettings()).toMatchObject({
+      kind: "direct",
+      claudeCommand: "claude",
+      codexCommand: "codex",
+      runnerCommand: null,
+      customTemplate: null,
+      customEnv: {},
+      directConcurrency: 5,
+    });
+    const fast = app.settings.listModels().find((m) => m.name === "Fast");
+    expect(app.settings.getRoles().planner).toBe(fast?.id);
   });
 });

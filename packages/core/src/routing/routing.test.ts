@@ -603,3 +603,109 @@ describe("breakdown", () => {
     expect(tasks.map((item) => decideTier(item.features, "zh-CN").tier)).toEqual(["T1", "T2", "T3"]);
   });
 });
+
+describe("routing hardening", () => {
+  it("picks the same winner regardless of input order when costs differ near the 1-cent tolerance", () => {
+    const mk = (id: number, name: string, outPrice: number, ability: number) => {
+      const regId = `ord/${name}`;
+      registry.models.push(registryModel(regId, ability, 0.3, 0, outPrice));
+      return known(id, regId, {
+        price: { mode: "token", input: 0, output: outPrice, cacheRead: 0, source: "model" },
+      });
+    };
+    // With ~3750 mid output tokens: $0.00 / $0.009 / $0.018 expected cost.
+    const a = mk(501, "a", 0, 1.0);
+    const b = mk(502, "b", 2.4, 2.0);
+    const c = mk(503, "c", 4.8, 3.0);
+    try {
+      const perms = [
+        [a, b, c],
+        [a, c, b],
+        [b, a, c],
+        [b, c, a],
+        [c, a, b],
+        [c, b, a],
+      ];
+      const winners = perms.map((list) => route(task(), [pi(list)], { level: 1 }).model);
+      expect(new Set(winners).size).toBe(1);
+    } finally {
+      registry.models.splice(-3);
+    }
+  });
+
+  it("keeps expectedCost finite when an escalation step is unpriced", () => {
+    const unpricedStrong = {
+      ...strong,
+      modelRef: 601,
+      modelId: "unpriced-strong",
+      name: "unpriced-strong",
+      price: { mode: "token" as const, input: null, output: null, cacheRead: null, source: "none" as const },
+    };
+    const routed = route(task(), [pi([cheap, unpricedStrong])], { level: 1 });
+    expect(routed.chain.some((step) => step.modelRef === 601)).toBe(true);
+    expect(routed.expectedCost).not.toBeNull();
+    expect(Number.isFinite(routed.expectedCost)).toBe(true);
+  });
+
+  it("retains cross-agent escalation steps after the failed agent runs out of stronger models", () => {
+    const claude = agentConfig({ id: "claude_code", preference: 1, models: [strong] });
+    const failedOnce = task({
+      failures: [
+        {
+          agent: "pi",
+          modelRef: mid.modelRef,
+          tier: "T2",
+          source: "runner",
+          reason: "failed",
+          at: "2026-10-18T00:00:00Z",
+        },
+      ],
+    });
+    const routed = route(failedOnce, [pi([cheap, mid]), claude], { level: 1 });
+    expect(routed.choice?.agent).toBe("claude_code");
+    const piBetter = known(602, "v/mid", { tier: "T2" });
+    const claudeTop = known(603, "v/strong", { tier: "T3" });
+    const routed2 = route(
+      task({
+        failures: [
+          {
+            agent: "pi",
+            modelRef: cheap.modelRef,
+            tier: "T1",
+            source: "runner",
+            reason: "failed",
+            at: "2026-10-18T00:00:00Z",
+          },
+        ],
+      }),
+      [pi([cheap, piBetter]), agentConfig({ id: "claude_code", preference: 1, models: [claudeTop] })],
+      { level: 1 },
+    );
+    expect(routed2.choice?.agent).toBe("pi");
+    expect(routed2.chain.some((step) => step.agent === "claude_code")).toBe(true);
+  });
+
+  it("uses rawPriceOutPerMTok for unmatched subscription models when estimating prior ability", () => {
+    const freeSub: TierModel = {
+      modelRef: 701,
+      providerId: 1,
+      providerKind: "openai",
+      modelId: "unmatched-sub",
+      name: "unmatched-sub",
+      canonicalId: null,
+      vendor: "openai",
+      native: false,
+      price: { mode: "subscription", input: 0, output: 0, cacheRead: 0, source: "billing" },
+      priceInPerMTok: 0,
+      priceOutPerMTok: 0,
+      rawPriceOutPerMTok: 20,
+      tier: "T3",
+      contextWindow: 200_000,
+    };
+    const noRaw = { ...freeSub, modelRef: 702, modelId: "unmatched-noraw", rawPriceOutPerMTok: null };
+    const routed = route(task(), [pi([freeSub, noRaw])], { level: 1 });
+    const optRaw = routed.options.find((o) => o.modelRef === 701);
+    const optNoRaw = routed.options.find((o) => o.modelRef === 702);
+    expect(optRaw?.pass.mean).toBeGreaterThan(optNoRaw?.pass.mean ?? 0);
+  });
+});

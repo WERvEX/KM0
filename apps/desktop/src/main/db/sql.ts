@@ -50,9 +50,9 @@ const txDepth = new WeakMap<Database, number>();
 
 export function transaction<T>(db: Database, work: () => T): T {
   const depth = txDepth.get(db) ?? 0;
-  txDepth.set(db, depth + 1);
   if (depth === 0) db.exec("BEGIN IMMEDIATE");
   else db.exec(`SAVEPOINT km0_sp_${depth}`);
+  txDepth.set(db, depth + 1);
   try {
     const result = work();
     if (depth === 0) db.exec("COMMIT");

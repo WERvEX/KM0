@@ -183,8 +183,8 @@ export class RunnerService {
           });
           continue;
         }
-        // A blocked task never ran: there is nothing to judge until its upstream tasks pass.
-        if (report.failure_category === "blocked") continue;
+        // Blocked or cancelled tasks never finished: leave them unjudged so they do not pollute routing.
+        if (report.failure_category === "blocked" || report.failure_category === "cancelled") continue;
         const task = plan?.tasks.find((item) => item.seq === row.seq);
         const output = await judgeTask(llm, {
           language,
@@ -405,9 +405,13 @@ function safeJson(text: string): unknown {
   }
 }
 
-/** The KM0 tier the Runner finished the task on: its last attempt's rung, when that is a KM0 tier; null when it never ran. */
+/** The KM0 tier the Runner finished the task on: its last non-merge attempt's base tier; null when it never ran. */
 function finishedTier(report: RunnerReport): Tier | null {
-  const parsed = Tier.safeParse(report.attempts.at(-1)?.tier ?? report.solved_tier);
+  const lastTask = [...report.attempts]
+    .reverse()
+    .find((attempt) => (attempt as { purpose?: string }).purpose !== "merge");
+  const raw = (lastTask?.tier ?? report.solved_tier ?? "").replace(/-\d+$/, "");
+  const parsed = Tier.safeParse(raw);
   return parsed.success ? parsed.data : null;
 }
 
