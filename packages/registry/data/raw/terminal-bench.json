@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-22T07:58:42.686Z",
+ "fetchedAt": "2026-12-21T10:26:07.025Z",
  "title": "Terminal-Bench 4.1",
  "rows": [
   {
@@ -10,6 +10,15 @@
    "accuracy": 71.21,
    "ci95": 2.88,
    "costUsd": 1987.33
+  },
+  {
+   "date": "2026-12-11",
+   "agent": "Codex",
+   "model": "GPT-6.3 Astra",
+   "effort": "max",
+   "accuracy": 68.18,
+   "ci95": 2.1,
+   "costUsd": 1653.02
   },
   {
    "date": "2026-09-22",
@@ -84,6 +93,15 @@
    "costUsd": 634.24
   },
   {
+   "date": "2026-12-18",
+   "agent": "Antigravity CLI",
+   "model": "Gemini Helium",
+   "effort": "xhigh",
+   "accuracy": 60.61,
+   "ci95": 3.39,
+   "costUsd": 742.02
+  },
+  {
    "date": "2026-09-03",
    "agent": "Codex",
    "model": "GPT-6 Astra",
@@ -136,6 +154,15 @@
    "accuracy": 57.27,
    "ci95": 3.83,
    "costUsd": 6243.5
+  },
+  {
+   "date": "2026-12-14",
+   "agent": "Claude Code",
+   "model": "DeepSeek V4.1 Flash 1214",
+   "effort": "max",
+   "accuracy": 56.97,
+   "ci95": 3.61,
+   "costUsd": 68.69
   },
   {
    "date": "2026-11-12",
@@ -237,6 +264,15 @@
    "costUsd": 4662.27
   },
   {
+   "date": "2026-12-07",
+   "agent": "Muse Code",
+   "model": "Muse Ember 1.1",
+   "effort": "xhigh",
+   "accuracy": 47.27,
+   "ci95": 3.64,
+   "costUsd": 33.55
+  },
+  {
    "date": "2026-10-12",
    "agent": "Muse Code",
    "model": "Muse Wonder",
@@ -255,6 +291,15 @@
    "costUsd": 3191.59
   },
   {
+   "date": "2026-11-16",
+   "agent": "mini-swe-agent",
+   "model": "Qwen4 Max",
+   "effort": "xhigh",
+   "accuracy": 45.15,
+   "ci95": 3.54,
+   "costUsd": 1286.52
+  },
+  {
    "date": "2026-06-09",
    "agent": "Claude Code",
    "model": "Fable 5",
@@ -262,6 +307,15 @@
    "accuracy": 44.85,
    "ci95": 3.83,
    "costUsd": 7265.01
+  },
+  {
+   "date": "2026-12-02",
+   "agent": "Claude Code",
+   "model": "GLM 5.4",
+   "effort": "max",
+   "accuracy": 44.24,
+   "ci95": 3.36,
+   "costUsd": 1517.82
   },
   {
    "date": "2026-09-01",
@@ -352,6 +406,15 @@
    "accuracy": 34.85,
    "ci95": 3.92,
    "costUsd": 2393.88
+  },
+  {
+   "date": "2026-12-01",
+   "agent": "mini-swe-agent",
+   "model": "Amazon Ergo 1.0",
+   "effort": "max",
+   "accuracy": 33.94,
+   "ci95": 3.8,
+   "costUsd": 1708.88
   },
   {
    "date": "2026-11-09",
@@ -486,7 +549,7 @@
    "effort": "xhigh",
    "accuracy": 14.85,
    "ci95": 3,
-   "costUsd": 0
+   "costUsd": 2007.28
   },
   {
    "date": "2026-11-05",

@@ -1,348 +1,6 @@
 {
- "fetchedAt": "2026-11-22T07:58:39.959Z",
+ "fetchedAt": "2026-12-21T10:26:05.275Z",
  "models": [
-  {
-   "id": "~anthropic/claude-fable-latest",
-   "name": "Anthropic: Claude Fable Latest",
-   "created": 1781029944,
-   "contextLength": 1000000,
-   "pricing": {
-    "prompt": 0.000008,
-    "completion": 0.00004,
-    "cacheRead": 2e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~anthropic/claude-haiku-latest",
-   "name": "Anthropic: Claude Haiku Latest",
-   "created": 1777318492,
-   "contextLength": 1000000,
-   "pricing": {
-    "prompt": 1e-7,
-    "completion": 5e-7,
-    "cacheRead": 1e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~anthropic/claude-opus-latest",
-   "name": "Anthropic: Claude Opus Latest",
-   "created": 1776795361,
-   "contextLength": 1000000,
-   "pricing": {
-    "prompt": 0.000004,
-    "completion": 0.00002,
-    "cacheRead": 2e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~anthropic/claude-sonnet-latest",
-   "name": "Anthropic: Claude Sonnet Latest",
-   "created": 1777318368,
-   "contextLength": 1000000,
-   "pricing": {
-    "prompt": 0.000002,
-    "completion": 0.00001,
-    "cacheRead": 1e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~deepseek/deepseek-flash-latest",
-   "name": "DeepSeek: DeepSeek Flash Latest",
-   "created": 1789399150,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 3.6e-8,
-    "completion": 5e-7,
-    "cacheRead": 1e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~deepseek/deepseek-pro-latest",
-   "name": "DeepSeek: DeepSeek Pro Latest",
-   "created": 1789399174,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 9.99e-8,
-    "completion": 0.000008,
-    "cacheRead": 9.99e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~deepseek/deepseek-v4-flash-latest",
-   "name": "DeepSeek: DeepSeek V4 Flash Latest",
-   "created": 1785606009,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 4.4e-8,
-    "completion": 1.32e-7,
-    "cacheRead": 1.4e-9
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~google/gemini-flash-latest",
-   "name": "Google: Gemini Flash Latest",
-   "created": 1777318398,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 0.0000015,
-    "completion": 0.0000075,
-    "cacheRead": 7.5e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~google/gemini-pro-latest",
-   "name": "Google: Gemini Pro Latest",
-   "created": 1777318451,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 0.000002,
-    "completion": 0.00001,
-    "cacheRead": 1e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~moonshotai/kimi-latest",
-   "name": "MoonshotAI: Kimi Latest",
-   "created": 1777318428,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 1.824e-7,
-    "completion": 0.0000110055,
-    "cacheRead": 1.8e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~openai/gpt-astra-latest",
-   "name": "OpenAI: GPT Astra Latest",
-   "created": 1789130932,
-   "contextLength": 1050000,
-   "pricing": {
-    "prompt": 0.000008,
-    "completion": 0.00004,
-    "cacheRead": 4e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~openai/gpt-luna-latest",
-   "name": "OpenAI: GPT Luna Latest",
-   "created": 1789130922,
-   "contextLength": 1050000,
-   "pricing": {
-    "prompt": 1e-7,
-    "completion": 5e-7,
-    "cacheRead": 1e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~openai/gpt-mini-latest",
-   "name": "OpenAI: GPT Mini Latest",
-   "created": 1777318471,
-   "contextLength": 400000,
-   "pricing": {
-    "prompt": 7.5e-7,
-    "completion": 0.0000045,
-    "cacheRead": 7.5e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~openai/gpt-sol-latest",
-   "name": "OpenAI: GPT Sol Latest",
-   "created": 1789130928,
-   "contextLength": 1050000,
-   "pricing": {
-    "prompt": 0.000002,
-    "completion": 0.00001,
-    "cacheRead": 1e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~openai/gpt-terra-latest",
-   "name": "OpenAI: GPT Terra Latest",
-   "created": 1789130925,
-   "contextLength": 1050000,
-   "pricing": {
-    "prompt": 0.000001,
-    "completion": 0.000005,
-    "cacheRead": 5e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~unbiased/pareto-latest",
-   "name": "Pareto Latest",
-   "created": 1791933050,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 8e-7,
-    "completion": 0.0000032,
-    "cacheRead": 3e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~x-ai/grok-latest",
-   "name": "xAI: Grok Latest",
-   "created": 1783519360,
-   "contextLength": 500000,
-   "pricing": {
-    "prompt": 0.000002,
-    "completion": 0.000006,
-    "cacheRead": 5e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~z-ai/glm-flash-latest",
-   "name": "Z.ai: GLM Flash Latest",
-   "created": 1787817633,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 4.75e-8,
-    "completion": 7.29e-8,
-    "cacheRead": 3e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "~z-ai/glm-latest",
-   "name": "Z.ai: GLM Latest",
-   "created": 1787151053,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 6.99e-8,
-    "completion": 0.0000014,
-    "cacheRead": 6.89e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
   {
    "id": "aion-labs/aion-2.0",
    "name": "AionLabs: Aion-2.0",
@@ -452,13 +110,49 @@
    "designArena": []
   },
   {
+   "id": "amazon/ergo-1.0",
+   "name": "Amazon Ergo",
+   "created": 1796147413,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 0.000001,
+    "completion": 0.000003,
+    "cacheRead": 3e-8
+   },
+   "aa": {
+    "intelligence": 35,
+    "coding": null,
+    "engineering": 39,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "amazon/ergo-1.0:tee",
+   "name": "Amazon Ergo (TEE)",
+   "created": 1796147413,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 8.5e-7,
+    "completion": 0.00000265,
+    "cacheRead": 2.8475e-8
+   },
+   "aa": {
+    "intelligence": 35,
+    "coding": null,
+    "engineering": 39,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
    "id": "amazon/nova-2-lite-v1",
    "name": "Amazon: Nova 2 Lite",
    "created": 1764696672,
    "contextLength": 1000000,
    "pricing": {
-    "prompt": 3e-7,
-    "completion": 0.0000025,
+    "prompt": 3.3e-7,
+    "completion": 0.00000275,
     "cacheRead": null
    },
    "aa": {
@@ -506,24 +200,6 @@
    "designArena": []
   },
   {
-   "id": "amazon/nova-premier-v1",
-   "name": "Amazon: Nova Premier 1.0",
-   "created": 1761950332,
-   "contextLength": 1000000,
-   "pricing": {
-    "prompt": 0.0000025,
-    "completion": 0.0000125,
-    "cacheRead": 6.25e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
    "id": "amazon/nova-pro-v1",
    "name": "Amazon: Nova Pro 1.0",
    "created": 1733436303,
@@ -539,25 +215,13 @@
     "engineering": null,
     "agentic": null
    },
-   "designArena": []
-  },
-  {
-   "id": "anthracite-org/magnum-v4-72b",
-   "name": "Magnum v4 72B",
-   "created": 1729555200,
-   "contextLength": 32768,
-   "pricing": {
-    "prompt": 0.0000025,
-    "completion": 0.000005,
-    "cacheRead": 0.0000025
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 840
+    }
+   ]
   },
   {
    "id": "anthropic/claude-fable-5",
@@ -579,27 +243,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1255
+     "elo": 1328
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1230
+     "elo": 1221
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1293
+     "elo": 1353
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1303
+     "elo": 1299
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1283
+     "elo": 1338
     }
    ]
   },
@@ -614,36 +278,36 @@
     "cacheRead": 2.5e-7
    },
    "aa": {
-    "intelligence": 50,
+    "intelligence": null,
     "coding": null,
-    "engineering": 57.2,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1300
+     "elo": 1372
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1308
+     "elo": 1298
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1322
+     "elo": 1383
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1325
+     "elo": 1320
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1300
+     "elo": 1356
     }
    ]
   },
@@ -658,31 +322,36 @@
     "cacheRead": 2e-7
    },
    "aa": {
-    "intelligence": 64.6,
+    "intelligence": 62,
     "coding": null,
-    "engineering": 72.6,
+    "engineering": 68,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1411
+     "elo": 1466
+    },
+    {
+     "arena": "agents",
+     "category": "webapps",
+     "elo": 1322
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1391
+     "elo": 1465
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1377
+     "elo": 1387
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1348
+     "elo": 1412
     }
    ]
   },
@@ -697,26 +366,26 @@
     "cacheRead": 1e-7
    },
    "aa": {
-    "intelligence": 7.4,
+    "intelligence": null,
     "coding": null,
-    "engineering": 17,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1096
+     "elo": 1156
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1083
+     "elo": 1079
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1109
+     "elo": 1163
     }
    ]
   },
@@ -731,28 +400,82 @@
     "cacheRead": 1e-8
    },
    "aa": {
-    "intelligence": 36.5,
+    "intelligence": 34,
     "coding": null,
-    "engineering": 42.5,
+    "engineering": 39,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1273
+     "elo": 1336
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1259
+     "elo": 1257
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1248
+     "elo": 1304
     }
    ]
+  },
+  {
+   "id": "anthropic/claude-mythos-5",
+   "name": "Anthropic: Claude Mythos 5",
+   "created": 1793287254,
+   "contextLength": 1000000,
+   "pricing": {
+    "prompt": 0.00001,
+    "completion": 0.00005,
+    "cacheRead": 0.000001
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "anthropic/claude-mythos-5.1",
+   "name": "Anthropic: Claude Mythos 5.1",
+   "created": 1793287252,
+   "contextLength": 1000000,
+   "pricing": {
+    "prompt": 0.00001,
+    "completion": 0.00005,
+    "cacheRead": 2.5e-7
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "anthropic/claude-mythos-5.2",
+   "name": "Anthropic: Claude Mythos 5.2",
+   "created": 1794189415,
+   "contextLength": 1000000,
+   "pricing": {
+    "prompt": 0.000008,
+    "completion": 0.00004,
+    "cacheRead": 2e-7
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
   },
   {
    "id": "anthropic/claude-opus-4.1",
@@ -774,17 +497,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1152
+     "elo": 1212
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1148
+     "elo": 1143
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1164
+     "elo": 1217
     }
    ]
   },
@@ -808,27 +531,27 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1224
+     "elo": 1284
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1222
+     "elo": 1218
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1234
+     "elo": 1288
     },
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1131
+     "elo": 1204
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1127
+     "elo": 1118
     }
    ]
   },
@@ -852,27 +575,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1194
+     "elo": 1266
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1174
+     "elo": 1164
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1270
+     "elo": 1332
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1268
+     "elo": 1264
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1278
+     "elo": 1332
     }
    ]
   },
@@ -914,27 +637,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1224
+     "elo": 1298
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1200
+     "elo": 1192
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1236
+     "elo": 1296
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1241
+     "elo": 1236
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1246
+     "elo": 1298
     }
    ]
   },
@@ -949,36 +672,36 @@
     "cacheRead": 5e-7
    },
    "aa": {
-    "intelligence": 44.2,
+    "intelligence": null,
     "coding": null,
-    "engineering": 51.3,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1282
+     "elo": 1354
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1236
+     "elo": 1226
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1309
+     "elo": 1369
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1335
+     "elo": 1325
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1299
+     "elo": 1354
     }
    ]
   },
@@ -993,36 +716,36 @@
     "cacheRead": 2e-7
    },
    "aa": {
-    "intelligence": 59.1,
+    "intelligence": 55,
     "coding": null,
-    "engineering": 65.3,
+    "engineering": 61,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1386
+     "elo": 1447
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1307
+     "elo": 1303
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1382
+     "elo": 1438
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1367
+     "elo": 1358
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1321
+     "elo": 1380
     }
    ]
   },
@@ -1046,27 +769,27 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1164
+     "elo": 1224
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1156
+     "elo": 1151
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1177
+     "elo": 1229
     },
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1025
+     "elo": 1099
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1028
+     "elo": 1021
     }
    ]
   },
@@ -1090,27 +813,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1187
+     "elo": 1261
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1158
+     "elo": 1149
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1258
+     "elo": 1319
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1255
+     "elo": 1251
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1272
+     "elo": 1326
     }
    ]
   },
@@ -1134,27 +857,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1224
+     "elo": 1296
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1210
+     "elo": 1200
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1260
+     "elo": 1320
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1260
+     "elo": 1255
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1263
+     "elo": 1315
     }
    ]
   },
@@ -1169,36 +892,65 @@
     "cacheRead": 1e-7
    },
    "aa": {
-    "intelligence": 54.5,
+    "intelligence": 52,
     "coding": null,
-    "engineering": 58.5,
+    "engineering": 55,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1349
+     "elo": 1420
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1287
+     "elo": 1285
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1352
+     "elo": 1415
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1377
+     "elo": 1367
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1303
+     "elo": 1363
+    }
+   ]
+  },
+  {
+   "id": "baidu/ernie-5.5-flash-preview",
+   "name": "Baidu: ERNIE-5.5-Flash-Preview",
+   "created": 1794333533,
+   "contextLength": 1024000,
+   "pricing": {
+    "prompt": 2.8e-7,
+    "completion": 0.00000113,
+    "cacheRead": 2.8e-8
+   },
+   "aa": {
+    "intelligence": 29,
+    "coding": null,
+    "engineering": 33,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1289
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1277
     }
    ]
   },
@@ -1339,9 +1091,9 @@
     "cacheRead": 1.5e-7
    },
    "aa": {
-    "intelligence": 6.2,
+    "intelligence": 6,
     "coding": null,
-    "engineering": 16.4,
+    "engineering": 16,
     "agentic": null
    },
    "designArena": []
@@ -1420,17 +1172,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1090
+     "elo": 1149
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1077
+     "elo": 1071
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1107
+     "elo": 1160
     }
    ]
   },
@@ -1472,17 +1224,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1093
+     "elo": 1153
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1069
+     "elo": 1063
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1110
+     "elo": 1162
     }
    ]
   },
@@ -1492,9 +1244,9 @@
    "created": 1748455170,
    "contextLength": 163840,
    "pricing": {
-    "prompt": 5.71e-7,
-    "completion": 0.000002286,
-    "cacheRead": null
+    "prompt": 5e-7,
+    "completion": 0.00000215,
+    "cacheRead": 3.5e-7
    },
    "aa": {
     "intelligence": null,
@@ -1506,17 +1258,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1120
+     "elo": 1179
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1086
+     "elo": 1081
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1136
+     "elo": 1190
     }
    ]
   },
@@ -1540,17 +1292,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1157
+     "elo": 1216
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1166
+     "elo": 1160
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1174
+     "elo": 1227
     }
    ]
   },
@@ -1574,17 +1326,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1145
+     "elo": 1204
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1132
+     "elo": 1127
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1162
+     "elo": 1215
     }
    ]
   },
@@ -1608,17 +1360,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1152
+     "elo": 1211
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1150
+     "elo": 1145
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1166
+     "elo": 1218
     }
    ]
   },
@@ -1642,17 +1394,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1187
+     "elo": 1247
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1148
+     "elo": 1142
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1195
+     "elo": 1243
     }
    ]
   },
@@ -1662,9 +1414,9 @@
    "created": 1785478908,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 4.43e-8,
-    "completion": 3e-7,
-    "cacheRead": 3.5e-8
+    "prompt": 6e-8,
+    "completion": 1.8e-7,
+    "cacheRead": 1.5e-8
    },
    "aa": {
     "intelligence": null,
@@ -1676,17 +1428,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1211
+     "elo": 1271
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1220
+     "elo": 1217
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1225
+     "elo": 1275
     }
    ]
   },
@@ -1714,14 +1466,14 @@
    "created": 1777000679,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 9e-7,
-    "completion": 0.0000015,
+    "prompt": 8.88188e-7,
+    "completion": 0.0000015082,
     "cacheRead": 2e-7
    },
    "aa": {
-    "intelligence": 20.8,
+    "intelligence": null,
     "coding": null,
-    "engineering": 28.7,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
@@ -1738,17 +1490,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1223
+     "elo": 1283
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1205
+     "elo": 1200
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1222
+     "elo": 1273
     }
    ]
   },
@@ -1758,14 +1510,14 @@
    "created": 1786549364,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 0.00000132,
-    "completion": 0.00000396,
-    "cacheRead": 4.4e-8
+    "prompt": 6.6e-7,
+    "completion": 0.00000198,
+    "cacheRead": 2.2e-8
    },
    "aa": {
-    "intelligence": 23.1,
+    "intelligence": null,
     "coding": null,
-    "engineering": 29.8,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -1776,9 +1528,9 @@
    "created": 1789021285,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 4.98e-8,
-    "completion": 1.992e-7,
-    "cacheRead": 9.96e-10
+    "prompt": 1.3e-7,
+    "completion": 5.9e-7,
+    "cacheRead": 2e-9
    },
    "aa": {
     "intelligence": null,
@@ -1794,31 +1546,123 @@
    "created": 1792225624,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 1.5e-7,
-    "completion": 6e-7,
-    "cacheRead": 3e-9
+    "prompt": 9.8e-8,
+    "completion": 2.94e-7,
+    "cacheRead": 2.94e-9
    },
    "aa": {
-    "intelligence": 32.6,
+    "intelligence": 31,
     "coding": null,
-    "engineering": 37.6,
+    "engineering": 35,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1281
+     "elo": 1343
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1271
+     "elo": 1269
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1289
+     "elo": 1339
+    }
+   ]
+  },
+  {
+   "id": "deepseek/deepseek-v4.1-flash-1017:tee",
+   "name": "DeepSeek: DeepSeek V4.1 Flash 1017 (TEE)",
+   "created": 1792225624,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 3e-7,
+    "completion": 0.0000012,
+    "cacheRead": 6e-9
+   },
+   "aa": {
+    "intelligence": 31,
+    "coding": null,
+    "engineering": 35,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1343
+    },
+    {
+     "arena": "models",
+     "category": "uicomponent",
+     "elo": 1269
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1339
+    }
+   ]
+  },
+  {
+   "id": "deepseek/deepseek-v4.1-flash-1214",
+   "name": "DeepSeek: DeepSeek V4.1 Flash 1214",
+   "created": 1797250980,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 3.4e-8,
+    "completion": 6e-7,
+    "cacheRead": 1.65e-8
+   },
+   "aa": {
+    "intelligence": 38,
+    "coding": null,
+    "engineering": 41,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1378
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1360
+    }
+   ]
+  },
+  {
+   "id": "deepseek/deepseek-v4.1-flash-1214:tee",
+   "name": "DeepSeek: DeepSeek V4.1 Flash 1214 (TEE)",
+   "created": 1797250980,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 5.5e-7,
+    "completion": 0.0000014,
+    "cacheRead": 7.7e-8
+   },
+   "aa": {
+    "intelligence": 38,
+    "coding": null,
+    "engineering": 41,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1378
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1360
     }
    ]
   },
@@ -1859,40 +1703,6 @@
    "designArena": []
   },
   {
-   "id": "google/gemini-2.5-flash",
-   "name": "Google: Gemini 2.5 Flash",
-   "created": 1750172488,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 3e-7,
-    "completion": 0.0000025,
-    "cacheRead": 3e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1086
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1076
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1102
-    }
-   ]
-  },
-  {
    "id": "google/gemini-2.5-flash-image",
    "name": "Google: Nano Banana (Gemini 2.5 Flash Image)",
    "created": 1759870431,
@@ -1927,40 +1737,6 @@
     "agentic": null
    },
    "designArena": []
-  },
-  {
-   "id": "google/gemini-2.5-pro",
-   "name": "Google: Gemini 2.5 Pro",
-   "created": 1750169544,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 0.00000125,
-    "completion": 0.00001,
-    "cacheRead": 1.25e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1134
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1123
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1154
-    }
-   ]
   },
   {
    "id": "google/gemini-2.5-pro-preview",
@@ -2000,22 +1776,22 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1038
+     "elo": 1111
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1078
+     "elo": 1070
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1171
+     "elo": 1230
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1183
+     "elo": 1235
     }
    ]
   },
@@ -2138,26 +1914,26 @@
     "cacheRead": 2.5e-8
    },
    "aa": {
-    "intelligence": 6.2,
+    "intelligence": null,
     "coding": null,
-    "engineering": 14.6,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1054
+     "elo": 1114
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1055
+     "elo": 1050
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1070
+     "elo": 1121
     }
    ]
   },
@@ -2181,27 +1957,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1043
+     "elo": 1117
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1094
+     "elo": 1086
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1225
+     "elo": 1285
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1263
+     "elo": 1258
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1240
+     "elo": 1292
     }
    ]
   },
@@ -2243,27 +2019,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1171
+     "elo": 1246
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1169
+     "elo": 1160
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1249
+     "elo": 1309
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1259
+     "elo": 1256
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1255
+     "elo": 1308
     }
    ]
   },
@@ -2278,9 +2054,9 @@
     "cacheRead": 3e-8
    },
    "aa": {
-    "intelligence": 11.7,
+    "intelligence": null,
     "coding": null,
-    "engineering": 21.2,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -2305,27 +2081,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1154
+     "elo": 1224
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1166
+     "elo": 1157
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1272
+     "elo": 1332
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1282
+     "elo": 1275
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1287
+     "elo": 1338
     }
    ]
   },
@@ -2349,27 +2125,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1180
+     "elo": 1252
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1197
+     "elo": 1189
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1290
+     "elo": 1351
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1281
+     "elo": 1277
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1291
+     "elo": 1344
     }
    ]
   },
@@ -2384,36 +2160,36 @@
     "cacheRead": 8.25e-8
    },
    "aa": {
-    "intelligence": 30.8,
+    "intelligence": null,
     "coding": null,
-    "engineering": 38.8,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1216
+     "elo": 1284
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1204
+     "elo": 1199
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1285
+     "elo": 1344
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1298
+     "elo": 1293
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1287
+     "elo": 1339
     }
    ]
   },
@@ -2423,36 +2199,41 @@
    "created": 1791907477,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 0.000002,
-    "completion": 0.00001,
-    "cacheRead": 1e-7
+    "prompt": 0.000004,
+    "completion": 0.00002,
+    "cacheRead": 2e-7
    },
    "aa": {
-    "intelligence": 50.4,
+    "intelligence": null,
     "coding": null,
-    "engineering": 57.3,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
+     "category": "fullstack",
+     "elo": 1315
+    },
+    {
+     "arena": "agents",
      "category": "webapps",
-     "elo": 1277
+     "elo": 1264
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1319
+     "elo": 1382
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1326
+     "elo": 1319
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1311
+     "elo": 1367
     }
    ]
   },
@@ -2462,31 +2243,41 @@
    "created": 1794326871,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 0.000002,
-    "completion": 0.00001,
-    "cacheRead": 1e-7
+    "prompt": 0.000004,
+    "completion": 0.00002,
+    "cacheRead": 2e-7
    },
    "aa": {
-    "intelligence": 60,
+    "intelligence": 55,
     "coding": null,
-    "engineering": 65.3,
+    "engineering": 60,
     "agentic": null
    },
    "designArena": [
     {
+     "arena": "agents",
+     "category": "fullstack",
+     "elo": 1350
+    },
+    {
+     "arena": "agents",
+     "category": "webapps",
+     "elo": 1299
+    },
+    {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1350
+     "elo": 1432
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1345
+     "elo": 1367
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1304
+     "elo": 1385
     }
    ]
   },
@@ -2501,26 +2292,26 @@
     "cacheRead": 7.5e-8
    },
    "aa": {
-    "intelligence": 53.9,
+    "intelligence": 50,
     "coding": null,
-    "engineering": 60.1,
+    "engineering": 55,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1330
+     "elo": 1374
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1337
+     "elo": 1319
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1325
+     "elo": 1353
     }
    ]
   },
@@ -2535,34 +2326,80 @@
     "cacheRead": 1.5e-7
    },
    "aa": {
-    "intelligence": 61.4,
+    "intelligence": 59,
     "coding": null,
-    "engineering": 66.8,
+    "engineering": 63,
     "agentic": null
    },
    "designArena": [
     {
+     "arena": "agents",
+     "category": "fullstack",
+     "elo": 1387
+    },
+    {
+     "arena": "agents",
+     "category": "webapps",
+     "elo": 1292
+    },
+    {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1391
+     "elo": 1432
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1349
+     "elo": 1352
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1347
+     "elo": 1385
     }
    ]
+  },
+  {
+   "id": "google/gemini-helium",
+   "name": "Google: Gemini Helium",
+   "created": 1797612338,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 0.0000015,
+    "completion": 0.0000075,
+    "cacheRead": 7.5e-8
+   },
+   "aa": {
+    "intelligence": 55,
+    "coding": null,
+    "engineering": 59,
+    "agentic": null
+   },
+   "designArena": []
   },
   {
    "id": "google/gemini-nano-banana-2.1",
    "name": "Google: Nano Banana 2.1",
    "created": 1791300825,
    "contextLength": 65536,
+   "pricing": {
+    "prompt": 0.0000015,
+    "completion": 0.0000075,
+    "cacheRead": null
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "google/gemini-nano-banana-3",
+   "name": "Google: Nano Banana 3",
+   "created": 1796749366,
+   "contextLength": 131072,
    "pricing": {
     "prompt": 0.0000015,
     "completion": 0.0000075,
@@ -2655,8 +2492,8 @@
    "contextLength": 131072,
    "pricing": {
     "prompt": 8e-8,
-    "completion": 4.5e-7,
-    "cacheRead": 4e-8
+    "completion": 1.6e-7,
+    "cacheRead": null
    },
    "aa": {
     "intelligence": null,
@@ -2672,9 +2509,9 @@
    "created": 1741905510,
    "contextLength": 131072,
    "pricing": {
-    "prompt": 4e-8,
-    "completion": 5e-8,
-    "cacheRead": 2e-8
+    "prompt": 5e-8,
+    "completion": 1e-7,
+    "cacheRead": null
    },
    "aa": {
     "intelligence": null,
@@ -2690,9 +2527,27 @@
    "created": 1775227989,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 6.75e-8,
+    "prompt": 7.5e-8,
     "completion": 2.25e-7,
     "cacheRead": 3.75e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "google/gemma-4-26b-a4b-it:tee",
+   "name": "Google: Gemma 4 26B A4B  (TEE)",
+   "created": 1775227989,
+   "contextLength": 262144,
+   "pricing": {
+    "prompt": 3.2e-8,
+    "completion": 1.17e-7,
+    "cacheRead": 8.64e-9
    },
    "aa": {
     "intelligence": null,
@@ -2713,9 +2568,27 @@
     "cacheRead": null
    },
    "aa": {
-    "intelligence": 4.4,
+    "intelligence": null,
     "coding": null,
-    "engineering": 11.9,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "google/gemma-4-31b-it:tee",
+   "name": "Google: Gemma 4 31B (TEE)",
+   "created": 1775148486,
+   "contextLength": 262144,
+   "pricing": {
+    "prompt": 9.6e-8,
+    "completion": 2.96e-7,
+    "cacheRead": 5.664e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -2757,14 +2630,32 @@
    "designArena": []
   },
   {
+   "id": "google/lyria-4",
+   "name": "Google: Lyria 4",
+   "created": 1797376078,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 0,
+    "completion": 0,
+    "cacheRead": null
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
    "id": "gryphe/mythomax-l2-13b",
    "name": "MythoMax 13B",
    "created": 1688256000,
-   "contextLength": 8192,
+   "contextLength": 4096,
    "pricing": {
-    "prompt": 3e-7,
-    "completion": 5e-7,
-    "cacheRead": 2e-7
+    "prompt": 8e-8,
+    "completion": 1.1e-7,
+    "cacheRead": null
    },
    "aa": {
     "intelligence": null,
@@ -2785,9 +2676,9 @@
     "cacheRead": 1.5e-8
    },
    "aa": {
-    "intelligence": 5.1,
+    "intelligence": null,
     "coding": null,
-    "engineering": 14.6,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -2811,55 +2702,73 @@
    "designArena": []
   },
   {
-   "id": "inclusionai/ling-3.0-flash-vl",
-   "name": "inclusionAI: Ling 3.0 Flash VL",
-   "created": 1789056114,
-   "contextLength": 131072,
-   "pricing": {
-    "prompt": 6e-8,
-    "completion": 1.8e-7,
-    "cacheRead": 1.2e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "inclusionai/ling-3.0-tiny",
-   "name": "inclusionAI: Ling 3.0 Tiny",
-   "created": 1786034890,
-   "contextLength": 262144,
-   "pricing": {
-    "prompt": 1.5e-8,
-    "completion": 4.5e-8,
-    "cacheRead": 3e-9
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
    "id": "inclusionai/ling-3.1-flash",
    "name": "inclusionAI: Ling 3.1 Flash",
    "created": 1790950024,
-   "contextLength": 1000000,
+   "contextLength": 1048576,
    "pricing": {
-    "prompt": 6e-8,
-    "completion": 1.8e-7,
-    "cacheRead": 1.2e-8
+    "prompt": 7.5e-8,
+    "completion": 2.25e-7,
+    "cacheRead": 1.5e-8
    },
    "aa": {
-    "intelligence": 29.6,
+    "intelligence": null,
     "coding": null,
-    "engineering": 35.5,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "inclusionai/ling-3.2-air",
+   "name": "inclusionAI: Ling 3.2 Air",
+   "created": 1795589560,
+   "contextLength": 262144,
+   "pricing": {
+    "prompt": 5e-7,
+    "completion": 0.000001,
+    "cacheRead": 5e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "inclusionai/ling-3.2-flash",
+   "name": "inclusionAI: Ling 3.2 Flash",
+   "created": 1794591958,
+   "contextLength": 262144,
+   "pricing": {
+    "prompt": 3e-7,
+    "completion": 9e-7,
+    "cacheRead": 6e-8
+   },
+   "aa": {
+    "intelligence": 29,
+    "coding": null,
+    "engineering": 34,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "inclusionai/lingsante-3.1-air-vl",
+   "name": "inclusionAI: LingSante 3.1 Air VL",
+   "created": 1795705284,
+   "contextLength": 131072,
+   "pricing": {
+    "prompt": 1.2e-7,
+    "completion": 3.6e-7,
+    "cacheRead": 2.4e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -2891,6 +2800,24 @@
     "prompt": 3e-8,
     "completion": 1.5e-7,
     "cacheRead": 3e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "juice/juice-1",
+   "name": "MagicPath: Juice 1",
+   "created": 1797368414,
+   "contextLength": 32000,
+   "pricing": {
+    "prompt": 0.0000032,
+    "completion": 0.0000176,
+    "cacheRead": null
    },
    "aa": {
     "intelligence": null,
@@ -2947,24 +2874,6 @@
     "cacheRead": 2e-8
    },
    "aa": {
-    "intelligence": 6,
-    "coding": null,
-    "engineering": 16.3,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "mancer/weaver",
-   "name": "Mancer: Weaver (alpha)",
-   "created": 1690934400,
-   "contextLength": 8000,
-   "pricing": {
-    "prompt": 3e-7,
-    "completion": 5e-7,
-    "cacheRead": 3e-7
-   },
-   "aa": {
     "intelligence": null,
     "coding": null,
     "engineering": null,
@@ -2996,9 +2905,9 @@
    "created": 1721692800,
    "contextLength": 131072,
    "pricing": {
-    "prompt": 2e-8,
-    "completion": 4e-8,
-    "cacheRead": null
+    "prompt": 5e-8,
+    "completion": 8e-8,
+    "cacheRead": 2.5e-8
    },
    "aa": {
     "intelligence": null,
@@ -3032,9 +2941,9 @@
    "created": 1733506137,
    "contextLength": 131072,
    "pricing": {
-    "prompt": 7.1e-7,
-    "completion": 7.1e-7,
-    "cacheRead": 7.1e-7
+    "prompt": 5.9e-7,
+    "completion": 7.9e-7,
+    "cacheRead": 2.95e-7
    },
    "aa": {
     "intelligence": null,
@@ -3064,17 +2973,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 861
+     "elo": 920
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 883
+     "elo": 877
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 858
+     "elo": 913
     }
    ]
   },
@@ -3098,17 +3007,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 771
+     "elo": 830
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 751
+     "elo": 746
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 737
+     "elo": 803
     }
    ]
   },
@@ -3141,28 +3050,64 @@
     "cacheRead": 4e-9
    },
    "aa": {
-    "intelligence": 36,
+    "intelligence": null,
     "coding": null,
-    "engineering": 41.8,
+    "engineering": 38,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1340
+     "elo": 1407
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1305
+     "elo": 1297
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1325
+     "elo": 1392
     }
    ]
+  },
+  {
+   "id": "meta/muse-ember-1.1",
+   "name": "Meta: Muse Ember 1.1",
+   "created": 1796741635,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 7e-8,
+    "completion": 3.5e-7,
+    "cacheRead": 2e-9
+   },
+   "aa": {
+    "intelligence": 37,
+    "coding": null,
+    "engineering": 42,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "meta/muse-glimmer-1.5",
+   "name": "Meta: Muse Glimmer 1.5",
+   "created": 1797630757,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 3e-7,
+    "completion": 0.0000012,
+    "cacheRead": 4e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
   },
   {
    "id": "meta/muse-glimmer-30b",
@@ -3170,31 +3115,31 @@
    "created": 1786302394,
    "contextLength": 131072,
    "pricing": {
-    "prompt": 3.5e-7,
-    "completion": 0.0000015,
+    "prompt": 3e-7,
+    "completion": 0.0000012,
     "cacheRead": 4e-8
    },
    "aa": {
-    "intelligence": 6.3,
+    "intelligence": 6,
     "coding": null,
-    "engineering": 15.4,
+    "engineering": 15,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1147
+     "elo": 1201
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1200
+     "elo": 1181
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1175
+     "elo": 1228
     }
    ]
   },
@@ -3218,27 +3163,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1171
+     "elo": 1246
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1174
+     "elo": 1165
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1258
+     "elo": 1319
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1273
+     "elo": 1268
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1259
+     "elo": 1313
     }
    ]
   },
@@ -3262,47 +3207,29 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1183
+     "elo": 1254
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1191
+     "elo": 1180
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1298
+     "elo": 1359
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1291
+     "elo": 1286
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1304
+     "elo": 1359
     }
    ]
-  },
-  {
-   "id": "meta/muse-spark-1.2-contributor",
-   "name": "Meta: Muse Spark 1.2 Contributor",
-   "created": 1787336476,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 1e-7,
-    "completion": 2e-7,
-    "cacheRead": 2e-9
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
   },
   {
    "id": "meta/muse-spark-1.3",
@@ -3315,56 +3242,38 @@
     "cacheRead": 1.5e-7
    },
    "aa": {
-    "intelligence": 36.6,
+    "intelligence": null,
     "coding": null,
-    "engineering": 44.1,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1288
+     "elo": 1360
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1275
+     "elo": 1263
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1345
+     "elo": 1405
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1343
+     "elo": 1342
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1355
+     "elo": 1407
     }
    ]
-  },
-  {
-   "id": "meta/muse-spark-1.3-contributor",
-   "name": "Meta: Muse Spark 1.3 Contributor",
-   "created": 1788381519,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 1e-7,
-    "completion": 2e-7,
-    "cacheRead": 2e-9
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
   },
   {
    "id": "meta/muse-spark-open",
@@ -3377,26 +3286,26 @@
     "cacheRead": 1.5e-7
    },
    "aa": {
-    "intelligence": 24.9,
+    "intelligence": null,
     "coding": null,
-    "engineering": 35.1,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1289
+     "elo": 1351
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1296
+     "elo": 1290
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1300
+     "elo": 1358
     }
    ]
   },
@@ -3411,26 +3320,26 @@
     "cacheRead": 2e-7
    },
    "aa": {
-    "intelligence": 43.6,
+    "intelligence": 40,
     "coding": null,
-    "engineering": 49.6,
+    "engineering": 46,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1384
+     "elo": 1444
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1357
+     "elo": 1347
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1374
+     "elo": 1425
     }
    ]
   },
@@ -3456,11 +3365,11 @@
    "id": "minimax/minimax-m2.5",
    "name": "MiniMax: MiniMax M2.5",
    "created": 1770908502,
-   "contextLength": 198000,
+   "contextLength": 65536,
    "pricing": {
-    "prompt": 2.7e-7,
-    "completion": 9.5e-7,
-    "cacheRead": 3e-8
+    "prompt": 3e-7,
+    "completion": 0.0000012,
+    "cacheRead": 6e-8
    },
    "aa": {
     "intelligence": null,
@@ -3472,17 +3381,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1189
+     "elo": 1249
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1156
+     "elo": 1148
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1209
+     "elo": 1260
     }
    ]
   },
@@ -3506,17 +3415,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1215
+     "elo": 1275
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1195
+     "elo": 1190
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1230
+     "elo": 1283
     }
    ]
   },
@@ -3531,36 +3440,36 @@
     "cacheRead": 6e-8
    },
    "aa": {
-    "intelligence": 18.9,
+    "intelligence": null,
     "coding": null,
-    "engineering": 26.2,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1177
+     "elo": 1250
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1179
+     "elo": 1174
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1228
+     "elo": 1286
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1228
+     "elo": 1223
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1244
+     "elo": 1295
     }
    ]
   },
@@ -3575,9 +3484,27 @@
     "cacheRead": 1.5e-8
    },
    "aa": {
-    "intelligence": 29.1,
+    "intelligence": null,
     "coding": null,
-    "engineering": 34.3,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "minimax/minimax-m4",
+   "name": "MiniMax: MiniMax M4",
+   "created": 1796311489,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 8e-7,
+    "completion": 0.0000031,
+    "cacheRead": 5e-8
+   },
+   "aa": {
+    "intelligence": 43,
+    "coding": null,
+    "engineering": 46,
     "agentic": null
    },
    "designArena": []
@@ -3602,37 +3529,19 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 989
+     "elo": 1048
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1001
+     "elo": 994
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1000
+     "elo": 1053
     }
    ]
-  },
-  {
-   "id": "mistralai/devstral-2512",
-   "name": "Mistral: Devstral 2 2512",
-   "created": 1765285419,
-   "contextLength": 262144,
-   "pricing": {
-    "prompt": 4e-7,
-    "completion": 0.000002,
-    "cacheRead": 4e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
   },
   {
    "id": "mistralai/ministral-14b-2512",
@@ -3654,12 +3563,12 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1046
+     "elo": 1105
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1068
+     "elo": 1120
     }
    ]
   },
@@ -3683,12 +3592,12 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 992
+     "elo": 1051
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1015
+     "elo": 1068
     }
    ]
   },
@@ -3712,50 +3621,62 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1035
+     "elo": 1093
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1052
+     "elo": 1105
     }
    ]
   },
   {
-   "id": "mistralai/mistral-large",
-   "name": "Mistral Large",
-   "created": 1708905600,
-   "contextLength": 128000,
+   "id": "mistralai/mistral-5-flash",
+   "name": "Mistral: Mistral 5 Flash",
+   "created": 1797522689,
+   "contextLength": 1048576,
    "pricing": {
-    "prompt": 0.000002,
-    "completion": 0.000006,
-    "cacheRead": 2e-7
+    "prompt": 8.4e-8,
+    "completion": 2.4e-7,
+    "cacheRead": 1e-8
    },
    "aa": {
-    "intelligence": null,
+    "intelligence": 37,
     "coding": null,
-    "engineering": null,
+    "engineering": 40,
     "agentic": null
    },
-   "designArena": []
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1395
+    }
+   ]
   },
   {
-   "id": "mistralai/mistral-large-2407",
-   "name": "Mistral Large 2407",
-   "created": 1731978415,
-   "contextLength": 131072,
+   "id": "mistralai/mistral-5-nano",
+   "name": "Mistral: Mistral 5 Nano",
+   "created": 1797522689,
+   "contextLength": 1048576,
    "pricing": {
-    "prompt": 0.000002,
-    "completion": 0.000006,
-    "cacheRead": 2e-7
+    "prompt": 4.2e-8,
+    "completion": 1.2e-7,
+    "cacheRead": 5e-9
    },
    "aa": {
-    "intelligence": null,
+    "intelligence": 33,
     "coding": null,
-    "engineering": null,
+    "engineering": 38,
     "agentic": null
    },
-   "designArena": []
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1373
+    }
+   ]
   },
   {
    "id": "mistralai/mistral-large-2512",
@@ -3777,17 +3698,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1123
+     "elo": 1183
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1085
+     "elo": 1079
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1149
+     "elo": 1202
     }
    ]
   },
@@ -3802,60 +3723,26 @@
     "cacheRead": 7e-8
    },
    "aa": {
-    "intelligence": 26.1,
+    "intelligence": 24,
     "coding": null,
-    "engineering": 33.4,
+    "engineering": 31,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1247
+     "elo": 1341
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1272
+     "elo": 1305
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1253
-    }
-   ]
-  },
-  {
-   "id": "mistralai/mistral-medium-3",
-   "name": "Mistral: Mistral Medium 3",
-   "created": 1746627341,
-   "contextLength": 131072,
-   "pricing": {
-    "prompt": 4.4e-7,
-    "completion": 0.0000022,
-    "cacheRead": 4.4e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1050
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1008
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1066
+     "elo": 1328
     }
    ]
   },
@@ -3870,46 +3757,12 @@
     "cacheRead": null
    },
    "aa": {
-    "intelligence": 4.6,
-    "coding": null,
-    "engineering": 12.2,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "mistralai/mistral-medium-3.1",
-   "name": "Mistral: Mistral Medium 3.1",
-   "created": 1755095639,
-   "contextLength": 131072,
-   "pricing": {
-    "prompt": 4.4e-7,
-    "completion": 0.0000022,
-    "cacheRead": 4.4e-8
-   },
-   "aa": {
     "intelligence": null,
     "coding": null,
     "engineering": null,
     "agentic": null
    },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1102
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1083
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1120
-    }
-   ]
+   "designArena": []
   },
   {
    "id": "mistralai/mistral-nemo",
@@ -3920,24 +3773,6 @@
     "prompt": 2.9e-8,
     "completion": 3e-8,
     "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "mistralai/mistral-saba",
-   "name": "Mistral: Saba",
-   "created": 1739803239,
-   "contextLength": 32768,
-   "pricing": {
-    "prompt": 2e-7,
-    "completion": 6e-7,
-    "cacheRead": 2e-8
    },
    "aa": {
     "intelligence": null,
@@ -3976,9 +3811,9 @@
     "cacheRead": 1.5e-8
    },
    "aa": {
-    "intelligence": 4.3,
+    "intelligence": null,
     "coding": null,
-    "engineering": 13.3,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -4005,7 +3840,7 @@
    "id": "mistralai/mistral-small-3.2-24b-instruct",
    "name": "Mistral: Mistral Small 3.2 24B",
    "created": 1750443016,
-   "contextLength": 256000,
+   "contextLength": 131072,
    "pricing": {
     "prompt": 7.5e-8,
     "completion": 2e-7,
@@ -4021,37 +3856,19 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 888
+     "elo": 947
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 890
+     "elo": 885
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 883
+     "elo": 940
     }
    ]
-  },
-  {
-   "id": "mistralai/mixtral-8x22b-instruct",
-   "name": "Mistral: Mixtral 8x22B Instruct",
-   "created": 1713312000,
-   "contextLength": 65536,
-   "pricing": {
-    "prompt": 0.000002,
-    "completion": 0.000006,
-    "cacheRead": 2e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
   },
   {
    "id": "mistralai/pixtral-large-2502",
@@ -4090,137 +3907,14 @@
    "designArena": []
   },
   {
-   "id": "moondream/moondream3-preview",
-   "name": "Moondream: Moondream 3 Preview",
-   "created": 1792102385,
-   "contextLength": 32000,
-   "pricing": {
-    "prompt": 3e-7,
-    "completion": 0.0000025,
-    "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "moondream/moondream3.1-9b-a2b",
-   "name": "Moondream: Moondream 3.1",
-   "created": 1792102373,
-   "contextLength": 32000,
-   "pricing": {
-    "prompt": 3e-7,
-    "completion": 0.0000025,
-    "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "moonshotai/kimi-k2",
-   "name": "MoonshotAI: Kimi K2 0711",
-   "created": 1752263252,
-   "contextLength": 131072,
-   "pricing": {
-    "prompt": 5.7e-7,
-    "completion": 0.0000023,
-    "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1015
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1014
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1037
-    }
-   ]
-  },
-  {
-   "id": "moonshotai/kimi-k2-0905",
-   "name": "MoonshotAI: Kimi K2 0905",
-   "created": 1757021147,
-   "contextLength": 262144,
-   "pricing": {
-    "prompt": 6e-7,
-    "completion": 0.0000025,
-    "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1079
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1094
-    }
-   ]
-  },
-  {
-   "id": "moonshotai/kimi-k2-thinking",
-   "name": "MoonshotAI: Kimi K2 Thinking",
-   "created": 1762440622,
-   "contextLength": 262144,
-   "pricing": {
-    "prompt": 6e-7,
-    "completion": 0.0000025,
-    "cacheRead": 1.5e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1100
-    }
-   ]
-  },
-  {
    "id": "moonshotai/kimi-k2.5",
    "name": "MoonshotAI: Kimi K2.5",
    "created": 1769487076,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 5e-7,
-    "completion": 0.0000025,
-    "cacheRead": 1.5e-7
+    "prompt": 6e-7,
+    "completion": 0.000003,
+    "cacheRead": 1e-7
    },
    "aa": {
     "intelligence": null,
@@ -4232,27 +3926,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1088
+     "elo": 1162
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1104
+     "elo": 1095
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1218
+     "elo": 1279
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1220
+     "elo": 1215
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1236
+     "elo": 1287
     }
    ]
   },
@@ -4276,7 +3970,7 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1130
+     "elo": 1204
     },
     {
      "arena": "agents",
@@ -4286,17 +3980,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1254
+     "elo": 1314
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1251
+     "elo": 1245
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1258
+     "elo": 1310
     }
    ]
   },
@@ -4306,9 +4000,9 @@
    "created": 1781266361,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 6e-7,
-    "completion": 0.000003,
-    "cacheRead": 1.2e-7
+    "prompt": 6.3e-7,
+    "completion": 0.0000035,
+    "cacheRead": 1.5e-7
    },
    "aa": {
     "intelligence": null,
@@ -4320,27 +4014,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1151
+     "elo": 1224
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1144
+     "elo": 1136
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1235
+     "elo": 1294
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1245
+     "elo": 1240
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1252
+     "elo": 1303
     }
    ]
   },
@@ -4351,40 +4045,84 @@
    "contextLength": 1048576,
    "pricing": {
     "prompt": 1.92e-7,
-    "completion": 0.000016,
+    "completion": 0.0000159,
     "cacheRead": 1.82e-7
    },
    "aa": {
-    "intelligence": 17.4,
+    "intelligence": null,
     "coding": null,
-    "engineering": 22.8,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1287
+     "elo": 1361
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1265
+     "elo": 1260
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1345
+     "elo": 1410
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1339
+     "elo": 1332
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1334
+     "elo": 1395
+    }
+   ]
+  },
+  {
+   "id": "moonshotai/kimi-k3:tee",
+   "name": "MoonshotAI: Kimi K3 (TEE)",
+   "created": 1784215858,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 0.00000185,
+    "completion": 0.0000095,
+    "cacheRead": 1.40045e-7
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "agents",
+     "category": "fullstack",
+     "elo": 1361
+    },
+    {
+     "arena": "agents",
+     "category": "webapps",
+     "elo": 1260
+    },
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1410
+    },
+    {
+     "arena": "models",
+     "category": "uicomponent",
+     "elo": 1332
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1395
     }
    ]
   },
@@ -4394,41 +4132,41 @@
    "created": 1792778188,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 2.53e-7,
-    "completion": 0.0000088,
-    "cacheRead": 1.8e-7
+    "prompt": 2.298e-7,
+    "completion": 0.000008991,
+    "cacheRead": 1.7205e-7
    },
    "aa": {
-    "intelligence": 46.5,
+    "intelligence": 43,
     "coding": null,
-    "engineering": 50.9,
+    "engineering": 47,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1322
+     "elo": 1393
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1294
+     "elo": 1284
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1341
+     "elo": 1407
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1374
+     "elo": 1345
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1314
+     "elo": 1377
     }
    ]
   },
@@ -4487,50 +4225,14 @@
    "designArena": []
   },
   {
-   "id": "nex-agi/nex-n2.5-mini",
-   "name": "Nex AGI: Nex-N2.5-Mini",
-   "created": 1788890061,
+   "id": "nex-agi/nex-ic",
+   "name": "Nex AGI: Nex-IC",
+   "created": 1797504610,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 2.5e-8,
-    "completion": 1e-7,
-    "cacheRead": 2.5e-9
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "nex-agi/nex-n2.5-pro",
-   "name": "Nex AGI: Nex-N2.5-Pro",
-   "created": 1788890050,
-   "contextLength": 262144,
-   "pricing": {
-    "prompt": 7.5e-8,
-    "completion": 2.5e-7,
-    "cacheRead": 1.5e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "nex-agi/nex-n2.6",
-   "name": "Nex AGI: Nex-N2.6",
-   "created": 1794282379,
-   "contextLength": 262144,
-   "pricing": {
-    "prompt": 1.2e-7,
-    "completion": 4e-7,
-    "cacheRead": 2.4e-8
+    "prompt": 6e-7,
+    "completion": 0.0000024,
+    "cacheRead": 1.2e-8
    },
    "aa": {
     "intelligence": null,
@@ -4600,43 +4302,9 @@
    "created": 1780551208,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 5e-7,
-    "completion": 0.0000022,
-    "cacheRead": 1e-7
-   },
-   "aa": {
-    "intelligence": 11.8,
-    "coding": null,
-    "engineering": 22.8,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1124
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1119
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1125
-    }
-   ]
-  },
-  {
-   "id": "nvidia/nemotron-3.5-content-safety",
-   "name": "NVIDIA: Nemotron 3.5 Content Safety",
-   "created": 1780581864,
-   "contextLength": 131072,
-   "pricing": {
-    "prompt": 2e-7,
-    "completion": 2e-7,
-    "cacheRead": null
+    "prompt": 3e-7,
+    "completion": 0.0000012,
+    "cacheRead": 6e-8
    },
    "aa": {
     "intelligence": null,
@@ -4644,22 +4312,38 @@
     "engineering": null,
     "agentic": null
    },
-   "designArena": []
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1182
+    },
+    {
+     "arena": "models",
+     "category": "uicomponent",
+     "elo": 1118
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1180
+    }
+   ]
   },
   {
    "id": "nvidia/nemotron-3.5-lightning",
    "name": "NVIDIA: Nemotron 3.5 Lightning",
    "created": 1786452751,
-   "contextLength": 1048576,
+   "contextLength": 262144,
    "pricing": {
-    "prompt": 7e-8,
-    "completion": 2e-7,
-    "cacheRead": 4e-8
+    "prompt": 2.5e-8,
+    "completion": 1e-7,
+    "cacheRead": 5e-9
    },
    "aa": {
-    "intelligence": 5.5,
+    "intelligence": null,
     "coding": null,
-    "engineering": 15.5,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -4675,26 +4359,26 @@
     "cacheRead": 2e-8
    },
    "aa": {
-    "intelligence": 13.6,
+    "intelligence": 13,
     "coding": null,
-    "engineering": 23.5,
+    "engineering": 22,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1130
+     "elo": 1186
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1146
+     "elo": 1131
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1151
+     "elo": 1204
     }
    ]
   },
@@ -4706,60 +4390,6 @@
    "pricing": {
     "prompt": -1,
     "completion": -1,
-    "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "openai/gpt-3.5-turbo-0613",
-   "name": "OpenAI: GPT-3.5 Turbo (older v0613)",
-   "created": 1706140800,
-   "contextLength": 4095,
-   "pricing": {
-    "prompt": 0.000001,
-    "completion": 0.000002,
-    "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "openai/gpt-3.5-turbo-16k",
-   "name": "OpenAI: GPT-3.5 Turbo 16k",
-   "created": 1693180800,
-   "contextLength": 16385,
-   "pricing": {
-    "prompt": 0.000003,
-    "completion": 0.000004,
-    "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "openai/gpt-4",
-   "name": "OpenAI: GPT-4",
-   "created": 1685232000,
-   "contextLength": 8191,
-   "pricing": {
-    "prompt": 0.00003,
-    "completion": 0.00006,
     "cacheRead": null
    },
    "aa": {
@@ -4790,17 +4420,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1007
+     "elo": 1066
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 984
+     "elo": 978
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1026
+     "elo": 1084
     }
    ]
   },
@@ -4824,17 +4454,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 975
+     "elo": 1034
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 945
+     "elo": 939
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 985
+     "elo": 1040
     }
    ]
   },
@@ -4858,17 +4488,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 944
+     "elo": 1003
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 899
+     "elo": 894
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 960
+     "elo": 1008
     }
    ]
   },
@@ -4892,17 +4522,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 842
+     "elo": 901
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 869
+     "elo": 863
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 818
+     "elo": 874
     }
    ]
   },
@@ -5016,55 +4646,19 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1149
+     "elo": 1208
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1163
+     "elo": 1159
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1172
+     "elo": 1225
     }
    ]
-  },
-  {
-   "id": "openai/gpt-5-image",
-   "name": "OpenAI: GPT-5 Image",
-   "created": 1760447986,
-   "contextLength": 400000,
-   "pricing": {
-    "prompt": 0.00001,
-    "completion": 0.00001,
-    "cacheRead": 0.00000125
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "openai/gpt-5-image-mini",
-   "name": "OpenAI: GPT-5 Image Mini",
-   "created": 1760624583,
-   "contextLength": 400000,
-   "pricing": {
-    "prompt": 0.0000025,
-    "completion": 0.000002,
-    "cacheRead": 2.5e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
   },
   {
    "id": "openai/gpt-5-mini",
@@ -5074,7 +4668,7 @@
    "pricing": {
     "prompt": 2.5e-7,
     "completion": 0.000002,
-    "cacheRead": 2.5e-8
+    "cacheRead": 3e-8
    },
    "aa": {
     "intelligence": null,
@@ -5086,17 +4680,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1096
+     "elo": 1154
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1089
+     "elo": 1084
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1112
+     "elo": 1166
     }
    ]
   },
@@ -5108,7 +4702,7 @@
    "pricing": {
     "prompt": 5e-8,
     "completion": 4e-7,
-    "cacheRead": 5e-9
+    "cacheRead": 1e-8
    },
    "aa": {
     "intelligence": null,
@@ -5120,37 +4714,19 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1066
+     "elo": 1124
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1050
+     "elo": 1046
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1088
+     "elo": 1140
     }
    ]
-  },
-  {
-   "id": "openai/gpt-5-pro",
-   "name": "OpenAI: GPT-5 Pro",
-   "created": 1759776663,
-   "contextLength": 400000,
-   "pricing": {
-    "prompt": 0.000015,
-    "completion": 0.00012,
-    "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
   },
   {
    "id": "openai/gpt-5.1",
@@ -5172,17 +4748,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1152
+     "elo": 1210
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1150
+     "elo": 1146
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1174
+     "elo": 1228
     }
    ]
   },
@@ -5211,22 +4787,22 @@
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 986
+     "elo": 978
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1134
+     "elo": 1192
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1221
+     "elo": 1216
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1149
+     "elo": 1206
     }
    ]
   },
@@ -5268,17 +4844,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1075
+     "elo": 1133
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1065
+     "elo": 1059
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1098
+     "elo": 1151
     }
    ]
   },
@@ -5302,27 +4878,27 @@
     {
      "arena": "models",
      "category": "website",
-     "elo": 1182
+     "elo": 1235
     },
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1018
+     "elo": 1091
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1054
+     "elo": 1046
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1151
+     "elo": 1209
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1174
+     "elo": 1169
     }
    ]
   },
@@ -5364,12 +4940,12 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 968
+     "elo": 1042
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1019
+     "elo": 1009
     }
    ]
   },
@@ -5411,27 +4987,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 958
+     "elo": 1032
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1000
+     "elo": 992
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1126
+     "elo": 1184
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1121
+     "elo": 1117
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1150
+     "elo": 1204
     }
    ]
   },
@@ -5455,27 +5031,27 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1193
+     "elo": 1253
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1223
+     "elo": 1218
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1207
+     "elo": 1260
     },
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 992
+     "elo": 1065
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1027
+     "elo": 1018
     }
    ]
   },
@@ -5571,27 +5147,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1064
+     "elo": 1138
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1085
+     "elo": 1077
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1242
+     "elo": 1302
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1244
+     "elo": 1240
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1243
+     "elo": 1298
     }
    ]
   },
@@ -5614,6 +5190,24 @@
    "designArena": []
   },
   {
+   "id": "openai/gpt-5.6-cyber",
+   "name": "OpenAI: GPT-5.6 Cyber",
+   "created": 1793287256,
+   "contextLength": 400000,
+   "pricing": {
+    "prompt": 0.0000125,
+    "completion": 0.000075,
+    "cacheRead": 0.00000125
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
    "id": "openai/gpt-5.6-luna",
    "name": "OpenAI: GPT-5.6 Luna",
    "created": 1783590864,
@@ -5624,9 +5218,9 @@
     "cacheRead": 2e-8
    },
    "aa": {
-    "intelligence": 23.8,
+    "intelligence": null,
     "coding": null,
-    "engineering": 29.4,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -5655,9 +5249,9 @@
    "created": 1783590850,
    "contextLength": 1050000,
    "pricing": {
-    "prompt": 0.000004,
-    "completion": 0.00002,
-    "cacheRead": 4e-7
+    "prompt": 0.000005,
+    "completion": 0.00003,
+    "cacheRead": 5e-7
    },
    "aa": {
     "intelligence": null,
@@ -5673,9 +5267,9 @@
    "created": 1783590854,
    "contextLength": 1050000,
    "pricing": {
-    "prompt": 0.000004,
-    "completion": 0.00002,
-    "cacheRead": 4e-7
+    "prompt": 0.000005,
+    "completion": 0.00003,
+    "cacheRead": 5e-7
    },
    "aa": {
     "intelligence": null,
@@ -5696,9 +5290,9 @@
     "cacheRead": 2e-7
    },
    "aa": {
-    "intelligence": 32.3,
+    "intelligence": null,
     "coding": null,
-    "engineering": 36.6,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -5732,9 +5326,9 @@
     "cacheRead": 0.000001
    },
    "aa": {
-    "intelligence": 56.9,
+    "intelligence": null,
     "coding": null,
-    "engineering": 61.8,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -5768,9 +5362,9 @@
     "cacheRead": 1e-8
    },
    "aa": {
-    "intelligence": 27.9,
+    "intelligence": 24,
     "coding": null,
-    "engineering": 33.3,
+    "engineering": 29,
     "agentic": null
    },
    "designArena": []
@@ -5804,9 +5398,9 @@
     "cacheRead": 2e-7
    },
    "aa": {
-    "intelligence": 44.2,
+    "intelligence": null,
     "coding": null,
-    "engineering": 48.9,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -5840,36 +5434,36 @@
     "cacheRead": 1e-7
    },
    "aa": {
-    "intelligence": 54.6,
+    "intelligence": null,
     "coding": null,
-    "engineering": 59.4,
+    "engineering": 54,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1224
+     "elo": 1299
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1270
+     "elo": 1255
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1352
+     "elo": 1410
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1356
+     "elo": 1336
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1312
+     "elo": 1360
     }
    ]
   },
@@ -5902,9 +5496,9 @@
     "cacheRead": 5e-8
    },
    "aa": {
-    "intelligence": 51.3,
+    "intelligence": 47,
     "coding": null,
-    "engineering": 54.7,
+    "engineering": 49,
     "agentic": null
    },
    "designArena": []
@@ -5938,9 +5532,9 @@
     "cacheRead": 4e-7
    },
    "aa": {
-    "intelligence": 62.1,
+    "intelligence": null,
     "coding": null,
-    "engineering": 66.6,
+    "engineering": 62,
     "agentic": null
    },
    "designArena": []
@@ -5974,9 +5568,9 @@
     "cacheRead": 1e-7
    },
    "aa": {
-    "intelligence": 57.3,
+    "intelligence": 54,
     "coding": null,
-    "engineering": 61.2,
+    "engineering": 57,
     "agentic": null
    },
    "designArena": []
@@ -5998,6 +5592,40 @@
     "agentic": null
    },
    "designArena": []
+  },
+  {
+   "id": "openai/gpt-6.3-astra",
+   "name": "OpenAI: GPT-6.3 Astra",
+   "created": 1796996550,
+   "contextLength": 1050000,
+   "pricing": {
+    "prompt": 0.000008,
+    "completion": 0.00004,
+    "cacheRead": 4e-7
+   },
+   "aa": {
+    "intelligence": 61,
+    "coding": null,
+    "engineering": 65,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "agents",
+     "category": "webapps",
+     "elo": 1361
+    },
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1528
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1434
+    }
+   ]
   },
   {
    "id": "openai/gpt-audio",
@@ -6059,31 +5687,31 @@
    "created": 1754414231,
    "contextLength": 131072,
    "pricing": {
-    "prompt": 9e-8,
-    "completion": 3.6e-7,
-    "cacheRead": null
+    "prompt": 3.7e-8,
+    "completion": 1.7e-7,
+    "cacheRead": 1.85e-8
    },
    "aa": {
-    "intelligence": 3.8,
+    "intelligence": null,
     "coding": null,
-    "engineering": 11.2,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 944
+     "elo": 1003
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 910
+     "elo": 907
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 955
+     "elo": 1009
     }
    ]
   },
@@ -6093,9 +5721,9 @@
    "created": 1754414229,
    "contextLength": 131072,
    "pricing": {
-    "prompt": 1.7e-8,
-    "completion": 8.5e-8,
-    "cacheRead": 8.5e-9
+    "prompt": 3e-8,
+    "completion": 1.3e-7,
+    "cacheRead": 3e-8
    },
    "aa": {
     "intelligence": null,
@@ -6107,7 +5735,7 @@
     {
      "arena": "models",
      "category": "website",
-     "elo": 840
+     "elo": 905
     }
    ]
   },
@@ -6117,61 +5745,9 @@
    "created": 1761752836,
    "contextLength": 131072,
    "pricing": {
-    "prompt": 7.5e-8,
-    "completion": 3e-7,
-    "cacheRead": 3.75e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "openai/o3",
-   "name": "OpenAI: o3",
-   "created": 1744823457,
-   "contextLength": 200000,
-   "pricing": {
-    "prompt": 0.000002,
-    "completion": 0.000008,
-    "cacheRead": 5e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1001
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1000
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1023
-    }
-   ]
-  },
-  {
-   "id": "openai/o3-pro",
-   "name": "OpenAI: o3 Pro",
-   "created": 1749598352,
-   "contextLength": 200000,
-   "pricing": {
-    "prompt": 0.00002,
-    "completion": 0.00008,
-    "cacheRead": null
+    "prompt": 1.7e-7,
+    "completion": 3.6e-7,
+    "cacheRead": 9e-8
    },
    "aa": {
     "intelligence": null,
@@ -6452,6 +6028,24 @@
    "designArena": []
   },
   {
+   "id": "prime-intellect/intellect-4",
+   "name": "Prime Intellect: INTELLECT-4",
+   "created": 1797646072,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 1e-7,
+    "completion": 4e-7,
+    "cacheRead": 1e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
    "id": "prism-ml/ternary-bonsai-2-27b",
    "name": "PrismML: Ternary Bonsai 2 27B",
    "created": 1789754046,
@@ -6597,51 +6191,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1020
+     "elo": 1078
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 949
+     "elo": 942
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1045
-    }
-   ]
-  },
-  {
-   "id": "qwen/qwen3-235b-a22b-thinking-2507",
-   "name": "Qwen: Qwen3 235B A22B Thinking 2507",
-   "created": 1753449557,
-   "contextLength": 128000,
-   "pricing": {
-    "prompt": 4.5e-7,
-    "completion": 0.0000035,
-    "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1014
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 929
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1040
+     "elo": 1098
     }
    ]
   },
@@ -6665,17 +6225,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 923
+     "elo": 981
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 929
+     "elo": 922
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 942
+     "elo": 995
     }
    ]
   },
@@ -6735,17 +6295,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1124
+     "elo": 1184
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1096
+     "elo": 1088
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1146
+     "elo": 1196
     }
    ]
   },
@@ -6755,8 +6315,8 @@
    "created": 1753972379,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 7e-8,
-    "completion": 2.8e-7,
+    "prompt": 1.5e-7,
+    "completion": 6e-7,
     "cacheRead": null
    },
    "aa": {
@@ -6769,12 +6329,12 @@
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1030
+     "elo": 1024
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1074
+     "elo": 1128
     }
    ]
   },
@@ -6923,14 +6483,32 @@
    "designArena": []
   },
   {
+   "id": "qwen/qwen3.5-27b:tee",
+   "name": "Qwen: Qwen3.5-27B (TEE)",
+   "created": 1772053810,
+   "contextLength": 262144,
+   "pricing": {
+    "prompt": 2.25e-7,
+    "completion": 0.00000188,
+    "cacheRead": 5.625e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
    "id": "qwen/qwen3.5-35b-a3b",
    "name": "Qwen: Qwen3.5-35B-A3B",
    "created": 1772053822,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 1.4e-7,
-    "completion": 0.000001,
-    "cacheRead": 5e-8
+    "prompt": 6.5e-8,
+    "completion": 7.5e-7,
+    "cacheRead": 3.25e-8
    },
    "aa": {
     "intelligence": null,
@@ -6960,17 +6538,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1161
+     "elo": 1223
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1147
+     "elo": 1145
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1178
+     "elo": 1230
     }
    ]
   },
@@ -6980,9 +6558,9 @@
    "created": 1773152396,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 1.7e-7,
-    "completion": 2.5e-7,
-    "cacheRead": null
+    "prompt": 7.5e-8,
+    "completion": 1.1e-7,
+    "cacheRead": 6.7e-8
    },
    "aa": {
     "intelligence": null,
@@ -7030,17 +6608,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1148
+     "elo": 1209
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1161
+     "elo": 1158
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1175
+     "elo": 1224
     }
    ]
   },
@@ -7068,9 +6646,27 @@
    "created": 1777255064,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 3.2e-7,
+    "prompt": 4.5e-7,
     "completion": 0.0000032,
-    "cacheRead": null
+    "cacheRead": 1e-7
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "qwen/qwen3.6-27b:tee",
+   "name": "Qwen: Qwen3.6 27B (TEE)",
+   "created": 1777255064,
+   "contextLength": 262144,
+   "pricing": {
+    "prompt": 3.1e-7,
+    "completion": 0.00000304,
+    "cacheRead": 1.178e-7
    },
    "aa": {
     "intelligence": null,
@@ -7086,9 +6682,9 @@
    "created": 1777260255,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 1e-7,
+    "prompt": 1.2e-7,
     "completion": 9e-7,
-    "cacheRead": 2.5e-8
+    "cacheRead": 1.08e-7
    },
    "aa": {
     "intelligence": null,
@@ -7136,17 +6732,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1218
+     "elo": 1278
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1216
+     "elo": 1211
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1230
+     "elo": 1283
     }
    ]
   },
@@ -7188,27 +6784,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1168
+     "elo": 1241
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1176
+     "elo": 1168
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1257
+     "elo": 1316
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1257
+     "elo": 1251
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1263
+     "elo": 1316
     }
    ]
   },
@@ -7232,17 +6828,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1251
+     "elo": 1311
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1247
+     "elo": 1242
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1256
+     "elo": 1312
     }
    ]
   },
@@ -7250,7 +6846,7 @@
    "id": "qwen/qwen3.8-2.4t-a95b",
    "name": "Qwen: Qwen3.8 2.4T A95B",
    "created": 1786551702,
-   "contextLength": 1048576,
+   "contextLength": 1000000,
    "pricing": {
     "prompt": 0.000002,
     "completion": 0.000006,
@@ -7270,14 +6866,32 @@
    "created": 1786722910,
    "contextLength": 1024000,
    "pricing": {
-    "prompt": 3.5e-8,
-    "completion": 0.0000015,
-    "cacheRead": 1.75e-8
+    "prompt": 6e-8,
+    "completion": 0.00000196,
+    "cacheRead": 5.9e-8
    },
    "aa": {
-    "intelligence": 20.1,
+    "intelligence": null,
     "coding": null,
-    "engineering": 28.1,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "qwen/qwen3.8-27b:tee",
+   "name": "Qwen: Qwen3.8 27B (TEE)",
+   "created": 1786722910,
+   "contextLength": 262144,
+   "pricing": {
+    "prompt": 4e-8,
+    "completion": 0.00000125,
+    "cacheRead": 1.632e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -7293,9 +6907,9 @@
     "cacheRead": 1.6e-8
    },
    "aa": {
-    "intelligence": 28.6,
+    "intelligence": null,
     "coding": null,
-    "engineering": 33,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -7311,9 +6925,9 @@
     "cacheRead": 2.5e-7
    },
    "aa": {
-    "intelligence": 33.7,
+    "intelligence": null,
     "coding": null,
-    "engineering": 39.3,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -7355,6 +6969,42 @@
    "designArena": []
   },
   {
+   "id": "qwen/qwen4-35b-a3b",
+   "name": "Qwen: Qwen4 35B A3B",
+   "created": 1796350868,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 2e-8,
+    "completion": 1.5e-7,
+    "cacheRead": null
+   },
+   "aa": {
+    "intelligence": 24,
+    "coding": null,
+    "engineering": 31,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "qwen/qwen4-35b-a3b:tee",
+   "name": "Qwen: Qwen4 35B A3B (TEE)",
+   "created": 1796350868,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 2.9e-8,
+    "completion": 1.75e-7,
+    "cacheRead": 1.45e-9
+   },
+   "aa": {
+    "intelligence": 24,
+    "coding": null,
+    "engineering": 31,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
    "id": "qwen/qwen4-max",
    "name": "Qwen: Qwen4 Max",
    "created": 1794795526,
@@ -7365,9 +7015,9 @@
     "cacheRead": 7.125e-8
    },
    "aa": {
-    "intelligence": 42.9,
+    "intelligence": 39,
     "coding": null,
-    "engineering": 50.1,
+    "engineering": 46,
     "agentic": null
    },
    "designArena": []
@@ -7378,9 +7028,9 @@
    "created": 1795222188,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 1.5e-7,
-    "completion": 0.000001875,
-    "cacheRead": 3.75e-8
+    "prompt": 2e-7,
+    "completion": 0.0000025,
+    "cacheRead": 5e-8
    },
    "aa": {
     "intelligence": null,
@@ -7396,31 +7046,31 @@
    "created": 1792160499,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 2.5e-7,
-    "completion": 0.000001,
-    "cacheRead": 5e-8
+    "prompt": 1.25e-7,
+    "completion": 4e-7,
+    "cacheRead": 1.5e-8
    },
    "aa": {
-    "intelligence": 17.7,
+    "intelligence": 15,
     "coding": null,
-    "engineering": 25.2,
+    "engineering": 23,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1215
+     "elo": 1268
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1260
+     "elo": 1232
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1232
+     "elo": 1285
     }
    ]
   },
@@ -7500,11 +7150,11 @@
    "id": "ricursiveai/ripple-65b-preview",
    "name": "Ricursive: Ripple 65B Preview",
    "created": 1793818990,
-   "contextLength": 1048576,
+   "contextLength": 131072,
    "pricing": {
-    "prompt": 1e-7,
-    "completion": 3e-7,
-    "cacheRead": 2.5e-8
+    "prompt": 2e-7,
+    "completion": 6e-7,
+    "cacheRead": 2e-8
    },
    "aa": {
     "intelligence": null,
@@ -7574,9 +7224,9 @@
    "created": 1786410129,
    "contextLength": 262144,
    "pricing": {
-    "prompt": 9.5e-7,
-    "completion": 0.000004,
-    "cacheRead": 1.5e-7
+    "prompt": 0.0000019,
+    "completion": 0.000006,
+    "cacheRead": 3e-7
    },
    "aa": {
     "intelligence": null,
@@ -7594,24 +7244,6 @@
    "pricing": {
     "prompt": 4e-8,
     "completion": 5e-8,
-    "cacheRead": null
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "sao10k/l3.1-euryale-70b",
-   "name": "Sao10K: Llama 3.1 Euryale 70B v2.2",
-   "created": 1724803200,
-   "contextLength": 131072,
-   "pricing": {
-    "prompt": 8.5e-7,
-    "completion": 8.5e-7,
     "cacheRead": null
    },
    "aa": {
@@ -7662,7 +7294,7 @@
    "id": "stepfun/step-3.7-flash",
    "name": "StepFun: Step 3.7 Flash",
    "created": 1779985069,
-   "contextLength": 262144,
+   "contextLength": 256000,
    "pricing": {
     "prompt": 2e-7,
     "completion": 0.00000115,
@@ -7678,37 +7310,48 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1161
+     "elo": 1219
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1159
+     "elo": 1155
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1181
+     "elo": 1233
     }
    ]
   },
   {
-   "id": "stepfun/step-5-preview",
-   "name": "StepFun: Step 5 Preview",
-   "created": 1791462849,
-   "contextLength": 1000000,
+   "id": "stepfun/step-5",
+   "name": "StepFun: Step 5",
+   "created": 1796019325,
+   "contextLength": 1048576,
    "pricing": {
     "prompt": 0.000001,
     "completion": 0.0000027,
     "cacheRead": 1e-7
    },
    "aa": {
-    "intelligence": 28.5,
+    "intelligence": 36,
     "coding": null,
-    "engineering": 37,
+    "engineering": 43,
     "agentic": null
    },
-   "designArena": []
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1362
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1347
+    }
+   ]
   },
   {
    "id": "tencent/hy-mt2-1.8b",
@@ -7765,40 +7408,6 @@
    "designArena": []
   },
   {
-   "id": "tencent/hy3",
-   "name": "Tencent: Hy3",
-   "created": 1783344048,
-   "contextLength": 262144,
-   "pricing": {
-    "prompt": 1.4e-7,
-    "completion": 5.8e-7,
-    "cacheRead": 3.5e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1158
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1147
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1169
-    }
-   ]
-  },
-  {
    "id": "tencent/hy4",
    "name": "Tencent: Hy4",
    "created": 1793766031,
@@ -7809,26 +7418,26 @@
     "cacheRead": 2.1e-8
    },
    "aa": {
-    "intelligence": 34.6,
+    "intelligence": 32,
     "coding": null,
-    "engineering": 41.1,
+    "engineering": 38,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1247
+     "elo": 1312
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1183
+     "elo": 1209
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1247
+     "elo": 1305
     }
    ]
   },
@@ -7838,51 +7447,33 @@
    "created": 1794838706,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 3.5e-8,
-    "completion": 1.405e-7,
-    "cacheRead": 1.5e-9
+    "prompt": 7e-8,
+    "completion": 2.81e-7,
+    "cacheRead": 3e-9
    },
    "aa": {
-    "intelligence": null,
+    "intelligence": 22,
     "coding": null,
-    "engineering": null,
+    "engineering": 27,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1225
+     "elo": 1274
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1262
+     "elo": 1232
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1227
+     "elo": 1272
     }
    ]
-  },
-  {
-   "id": "tencent/hy4-preview",
-   "name": "Tencent: Hy4 preview",
-   "created": 1787897375,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 8.34e-7,
-    "completion": 0.000002501,
-    "cacheRead": 4.2e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
   },
   {
    "id": "thedrummer/cydonia-24b-v4.1",
@@ -7942,38 +7533,38 @@
    "id": "thinkingmachines/inkling",
    "name": "Thinking Machines: Inkling",
    "created": 1784325956,
-   "contextLength": 524288,
+   "contextLength": 1048576,
    "pricing": {
-    "prompt": 0.000001,
-    "completion": 0.00000405,
-    "cacheRead": 1.7e-7
+    "prompt": 0.0000012,
+    "completion": 0.000005,
+    "cacheRead": 2.7e-7
    },
    "aa": {
-    "intelligence": 12.5,
+    "intelligence": null,
     "coding": null,
-    "engineering": 22,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1164
+     "elo": 1155
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1186
+     "elo": 1245
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1182
+     "elo": 1176
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1210
+     "elo": 1261
     }
    ]
   },
@@ -7983,14 +7574,32 @@
    "created": 1795227585,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 7.5e-8,
-    "completion": 3e-7,
-    "cacheRead": 1.5e-8
+    "prompt": 2.475e-8,
+    "completion": 9.9e-8,
+    "cacheRead": 1.176e-8
    },
    "aa": {
-    "intelligence": 20.1,
+    "intelligence": 19,
     "coding": null,
-    "engineering": 27.6,
+    "engineering": 26,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "thinkingmachines/inkling-2-mini:tee",
+   "name": "Thinking Machines: Inkling 2 Mini (TEE)",
+   "created": 1795227585,
+   "contextLength": 262144,
+   "pricing": {
+    "prompt": 6e-8,
+    "completion": 2.4e-7,
+    "cacheRead": 2.838e-8
+   },
+   "aa": {
+    "intelligence": 19,
+    "coding": null,
+    "engineering": 26,
     "agentic": null
    },
    "designArena": []
@@ -8001,17 +7610,67 @@
    "created": 1794261847,
    "contextLength": 1048576,
    "pricing": {
+    "prompt": 1.5e-7,
+    "completion": 5e-7,
+    "cacheRead": 3e-8
+   },
+   "aa": {
+    "intelligence": 28,
+    "coding": null,
+    "engineering": 36,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "agents",
+     "category": "webapps",
+     "elo": 1273
+    },
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1433
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1388
+    }
+   ]
+  },
+  {
+   "id": "thinkingmachines/inkling-2-small:tee",
+   "name": "Thinking Machines: Inkling 2 Small (TEE)",
+   "created": 1794261847,
+   "contextLength": 524288,
+   "pricing": {
     "prompt": 3e-7,
     "completion": 0.000001,
     "cacheRead": 3e-8
    },
    "aa": {
-    "intelligence": 30.6,
+    "intelligence": 28,
     "coding": null,
-    "engineering": 38.9,
+    "engineering": 36,
     "agentic": null
    },
-   "designArena": []
+   "designArena": [
+    {
+     "arena": "agents",
+     "category": "webapps",
+     "elo": 1273
+    },
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1433
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1388
+    }
+   ]
   },
   {
    "id": "thinkingmachines/inkling-small",
@@ -8024,9 +7683,27 @@
     "cacheRead": 1e-7
    },
    "aa": {
-    "intelligence": 12.9,
+    "intelligence": null,
     "coding": null,
-    "engineering": 23.1,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "tngtech/deepseek-r1t2-chimera",
+   "name": "TNG: DeepSeek R1T2 Chimera",
+   "created": 1751986985,
+   "contextLength": 131072,
+   "pricing": {
+    "prompt": 0.000001,
+    "completion": 0.000002625,
+    "cacheRead": 2e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -8050,110 +7727,56 @@
    "designArena": []
   },
   {
-   "id": "unbiased/pareto-26.10",
-   "name": "Pareto 26.10",
-   "created": 1792073620,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 8e-7,
-    "completion": 0.0000032,
-    "cacheRead": 3e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "unbiased/pareto-26.10-preview",
-   "name": "Pareto 26.10 Preview",
-   "created": 1790863623,
-   "contextLength": 1048576,
-   "pricing": {
-    "prompt": 8e-7,
-    "completion": 0.0000032,
-    "cacheRead": 3e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "unbiased/pareto-26.9",
-   "name": "Pareto 26.9",
-   "created": 1791930537,
-   "contextLength": 262144,
-   "pricing": {
-    "prompt": 0.0000025,
-    "completion": 0.0000075,
-    "cacheRead": 2.5e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "undi95/remm-slerp-l2-13b",
-   "name": "ReMM SLERP 13B",
-   "created": 1689984000,
-   "contextLength": 6144,
-   "pricing": {
-    "prompt": 3e-7,
-    "completion": 5e-7,
-    "cacheRead": 2e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
-  },
-  {
-   "id": "upstage/solar-mini4",
-   "name": "Upstage: Solar Mini 4",
-   "created": 1790160358,
+   "id": "upstage/solar-mini-4-5",
+   "name": "Upstage: Solar Mini 4.5",
+   "created": 1795562304,
    "contextLength": 524288,
    "pricing": {
-    "prompt": 5e-8,
-    "completion": 2e-7,
-    "cacheRead": 5e-9
+    "prompt": 3e-8,
+    "completion": 1.2e-7,
+    "cacheRead": 3e-9
    },
    "aa": {
-    "intelligence": null,
+    "intelligence": 23,
     "coding": null,
-    "engineering": null,
+    "engineering": 29,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1113
+     "elo": 1227
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1082
+     "elo": 1126
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1134
+     "elo": 1244
     }
    ]
+  },
+  {
+   "id": "upstage/solar-pro-4-contributor",
+   "name": "Upstage: Solar Pro 4 Contributor",
+   "created": 1795562304,
+   "contextLength": 524288,
+   "pricing": {
+    "prompt": 9e-8,
+    "completion": 3.6e-7,
+    "cacheRead": 1.8e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
   },
   {
    "id": "upstage/solar-pro4",
@@ -8166,31 +7789,31 @@
     "cacheRead": 3e-8
    },
    "aa": {
-    "intelligence": 14.2,
+    "intelligence": null,
     "coding": null,
-    "engineering": 24.4,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1074
+     "elo": 1065
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1162
+     "elo": 1222
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1133
+     "elo": 1128
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1158
+     "elo": 1212
     }
    ]
   },
@@ -8232,27 +7855,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1029
+     "elo": 1103
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1112
+     "elo": 1102
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1202
+     "elo": 1263
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1184
+     "elo": 1179
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1216
+     "elo": 1269
     }
    ]
   },
@@ -8294,27 +7917,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 982
+     "elo": 1057
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1093
+     "elo": 1083
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1167
+     "elo": 1227
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1178
+     "elo": 1172
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1181
+     "elo": 1233
     }
    ]
   },
@@ -8338,27 +7961,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1223
+     "elo": 1295
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1185
+     "elo": 1176
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1256
+     "elo": 1316
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1262
+     "elo": 1257
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1269
+     "elo": 1320
     }
    ]
   },
@@ -8373,36 +7996,36 @@
     "cacheRead": 5e-7
    },
    "aa": {
-    "intelligence": 31,
+    "intelligence": null,
     "coding": null,
-    "engineering": 37.4,
+    "engineering": null,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1238
+     "elo": 1311
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1218
+     "elo": 1210
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1272
+     "elo": 1331
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1277
+     "elo": 1271
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1272
+     "elo": 1327
     }
    ]
   },
@@ -8417,94 +8040,31 @@
     "cacheRead": 5e-7
    },
    "aa": {
-    "intelligence": 35.5,
+    "intelligence": 34,
     "coding": null,
-    "engineering": 41.8,
+    "engineering": 39,
     "agentic": null
    },
    "designArena": [
     {
+     "arena": "agents",
+     "category": "fullstack",
+     "elo": 1323
+    },
+    {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1259
+     "elo": 1319
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1274
+     "elo": 1271
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1240
-    }
-   ]
-  },
-  {
-   "id": "xiaomi/mimo-v2.5",
-   "name": "Xiaomi: MiMo-V2.5",
-   "created": 1776874269,
-   "contextLength": 1000000,
-   "pricing": {
-    "prompt": 4e-7,
-    "completion": 0.000002,
-    "cacheRead": 8e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1244
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1242
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1255
-    }
-   ]
-  },
-  {
-   "id": "xiaomi/mimo-v2.5-pro",
-   "name": "Xiaomi: MiMo-V2.5-Pro",
-   "created": 1776874273,
-   "contextLength": 262144,
-   "pricing": {
-    "prompt": 4.8e-7,
-    "completion": 0.0000018,
-    "cacheRead": 9.6e-8
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1255
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1240
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1258
+     "elo": 1293
     }
    ]
   },
@@ -8519,9 +8079,27 @@
     "cacheRead": 2.8e-9
    },
    "aa": {
-    "intelligence": 26.7,
+    "intelligence": null,
     "coding": null,
-    "engineering": 31,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": []
+  },
+  {
+   "id": "xiaomi/mimo-v2.6-flash-mopd",
+   "name": "Xiaomi: MiMo-V2.6-Flash-MOPD",
+   "created": 1795456634,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 5e-7,
+    "completion": 0.000001,
+    "cacheRead": 5e-8
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
     "agentic": null
    },
    "designArena": []
@@ -8537,31 +8115,31 @@
     "cacheRead": 3.6e-9
    },
    "aa": {
-    "intelligence": 29.9,
+    "intelligence": 27,
     "coding": null,
-    "engineering": 34.3,
+    "engineering": 31,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1260
+     "elo": 1251
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1308
+     "elo": 1369
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1328
+     "elo": 1326
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1306
+     "elo": 1362
     }
    ]
   },
@@ -8584,48 +8162,14 @@
    "designArena": []
   },
   {
-   "id": "z-ai/glm-4.5",
-   "name": "Z.ai: GLM 4.5",
-   "created": 1753471347,
-   "contextLength": 131072,
-   "pricing": {
-    "prompt": 6e-7,
-    "completion": 0.0000022,
-    "cacheRead": 1.1e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1147
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1128
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1157
-    }
-   ]
-  },
-  {
    "id": "z-ai/glm-4.5-air",
    "name": "Z.ai: GLM 4.5 Air",
    "created": 1753471258,
    "contextLength": 131072,
    "pricing": {
-    "prompt": 1.3e-7,
-    "completion": 8.5e-7,
-    "cacheRead": 2.5e-8
+    "prompt": 2e-7,
+    "completion": 0.0000011,
+    "cacheRead": 3e-8
    },
    "aa": {
     "intelligence": null,
@@ -8637,43 +8181,25 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1119
+     "elo": 1178
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1107
+     "elo": 1104
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1134
+     "elo": 1187
     }
    ]
-  },
-  {
-   "id": "z-ai/glm-4.5v",
-   "name": "Z.ai: GLM 4.5V",
-   "created": 1754922288,
-   "contextLength": 65536,
-   "pricing": {
-    "prompt": 6e-7,
-    "completion": 0.0000018,
-    "cacheRead": 1.1e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": []
   },
   {
    "id": "z-ai/glm-4.6",
    "name": "Z.ai: GLM 4.6",
    "created": 1759235576,
-   "contextLength": 204800,
+   "contextLength": 202752,
    "pricing": {
     "prompt": 5e-7,
     "completion": 0.000002,
@@ -8689,22 +8215,22 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1004
+     "elo": 1078
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1147
+     "elo": 1207
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1131
+     "elo": 1126
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1161
+     "elo": 1214
     }
    ]
   },
@@ -8716,7 +8242,7 @@
    "pricing": {
     "prompt": 3e-7,
     "completion": 9e-7,
-    "cacheRead": 5.5e-8
+    "cacheRead": 5e-8
    },
    "aa": {
     "intelligence": null,
@@ -8730,7 +8256,7 @@
    "id": "z-ai/glm-4.7",
    "name": "Z.ai: GLM 4.7",
    "created": 1766378014,
-   "contextLength": 204800,
+   "contextLength": 202752,
    "pricing": {
     "prompt": 4e-7,
     "completion": 0.00000175,
@@ -8746,22 +8272,22 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1024
+     "elo": 1098
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1198
+     "elo": 1259
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1183
+     "elo": 1178
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1213
+     "elo": 1265
     }
    ]
   },
@@ -8769,7 +8295,7 @@
    "id": "z-ai/glm-4.7-flash",
    "name": "Z.ai: GLM 4.7 Flash",
    "created": 1768833913,
-   "contextLength": 200000,
+   "contextLength": 131072,
    "pricing": {
     "prompt": 6.05e-8,
     "completion": 4e-7,
@@ -8785,17 +8311,17 @@
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1159
+     "elo": 1220
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1191
+     "elo": 1189
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1181
+     "elo": 1232
     }
    ]
   },
@@ -8805,8 +8331,91 @@
    "created": 1770829182,
    "contextLength": 204800,
    "pricing": {
-    "prompt": 0.000001,
-    "completion": 0.0000032,
+    "prompt": 6e-7,
+    "completion": 0.00000192,
+    "cacheRead": 1.2e-7
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "agents",
+     "category": "fullstack",
+     "elo": 1171
+    },
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1289
+    },
+    {
+     "arena": "models",
+     "category": "uicomponent",
+     "elo": 1209
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1287
+    }
+   ]
+  },
+  {
+   "id": "z-ai/glm-5.1",
+   "name": "Z.ai: GLM 5.1",
+   "created": 1775578025,
+   "contextLength": 204800,
+   "pricing": {
+    "prompt": 9.66e-7,
+    "completion": 0.000003036,
+    "cacheRead": 1.794e-7
+   },
+   "aa": {
+    "intelligence": null,
+    "coding": null,
+    "engineering": null,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1313
+    },
+    {
+     "arena": "models",
+     "category": "uicomponent",
+     "elo": 1292
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1310
+    },
+    {
+     "arena": "agents",
+     "category": "fullstack",
+     "elo": 1216
+    },
+    {
+     "arena": "agents",
+     "category": "webapps",
+     "elo": 1137
+    }
+   ]
+  },
+  {
+   "id": "z-ai/glm-5.1:tee",
+   "name": "Z.ai: GLM 5.1 (TEE)",
+   "created": 1775578025,
+   "contextLength": 202752,
+   "pricing": {
+    "prompt": 0.00000125,
+    "completion": 0.000004,
     "cacheRead": 2e-7
    },
    "aa": {
@@ -8817,82 +8426,9 @@
    },
    "designArena": [
     {
-     "arena": "agents",
-     "category": "fullstack",
-     "elo": 1097
-    },
-    {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1228
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1214
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1235
-    }
-   ]
-  },
-  {
-   "id": "z-ai/glm-5-turbo",
-   "name": "Z.ai: GLM 5 Turbo",
-   "created": 1773583573,
-   "contextLength": 202752,
-   "pricing": {
-    "prompt": 0.0000012,
-    "completion": 0.000004,
-    "cacheRead": 2.4e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1244
-    },
-    {
-     "arena": "models",
-     "category": "uicomponent",
-     "elo": 1247
-    },
-    {
-     "arena": "models",
-     "category": "website",
-     "elo": 1249
-    }
-   ]
-  },
-  {
-   "id": "z-ai/glm-5.1",
-   "name": "Z.ai: GLM 5.1",
-   "created": 1775578025,
-   "contextLength": 204800,
-   "pricing": {
-    "prompt": 0.00000119,
-    "completion": 0.00000374,
-    "cacheRead": 6e-7
-   },
-   "aa": {
-    "intelligence": null,
-    "coding": null,
-    "engineering": null,
-    "agentic": null
-   },
-   "designArena": [
-    {
-     "arena": "models",
-     "category": "codecategories",
-     "elo": 1252
+     "elo": 1313
     },
     {
      "arena": "models",
@@ -8902,17 +8438,17 @@
     {
      "arena": "models",
      "category": "website",
-     "elo": 1290
+     "elo": 1310
     },
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1142
+     "elo": 1216
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1144
+     "elo": 1137
     }
    ]
   },
@@ -8936,27 +8472,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1215
+     "elo": 1290
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1191
+     "elo": 1182
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1268
+     "elo": 1328
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1278
+     "elo": 1272
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1272
+     "elo": 1325
     }
    ]
   },
@@ -8966,31 +8502,31 @@
    "created": 1787086655,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 6.99e-8,
-    "completion": 0.0000014,
-    "cacheRead": 6.89e-8
+    "prompt": 7.74e-8,
+    "completion": 0.000001554,
+    "cacheRead": 7.65e-8
    },
    "aa": {
-    "intelligence": 31.7,
+    "intelligence": null,
     "coding": null,
-    "engineering": 37.6,
+    "engineering": 34,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1275
+     "elo": 1337
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1277
+     "elo": 1274
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1273
+     "elo": 1327
     },
     {
      "arena": "agents",
@@ -9005,31 +8541,65 @@
    "created": 1787752741,
    "contextLength": 1048576,
    "pricing": {
-    "prompt": 1.5e-7,
-    "completion": 5e-7,
-    "cacheRead": 3e-8
+    "prompt": 4.2e-8,
+    "completion": 1.84e-7,
+    "cacheRead": 4.1e-8
    },
    "aa": {
-    "intelligence": 27.8,
+    "intelligence": 26,
     "coding": null,
-    "engineering": 34.5,
+    "engineering": 32,
     "agentic": null
    },
    "designArena": [
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1259
+     "elo": 1321
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1289
+     "elo": 1285
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1252
+     "elo": 1305
+    }
+   ]
+  },
+  {
+   "id": "z-ai/glm-5.3-flash:tee",
+   "name": "Z.ai: GLM 5.3 Flash (TEE)",
+   "created": 1787752741,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 8e-8,
+    "completion": 5e-7,
+    "cacheRead": 1.2e-8
+   },
+   "aa": {
+    "intelligence": 26,
+    "coding": null,
+    "engineering": 32,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1321
+    },
+    {
+     "arena": "models",
+     "category": "uicomponent",
+     "elo": 1285
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1305
     }
    ]
   },
@@ -9088,6 +8658,45 @@
    "designArena": []
   },
   {
+   "id": "z-ai/glm-5.4",
+   "name": "Z.ai: GLM 5.4",
+   "created": 1796186836,
+   "contextLength": 1048576,
+   "pricing": {
+    "prompt": 0.0000014,
+    "completion": 0.0000044,
+    "cacheRead": 2.6e-7
+   },
+   "aa": {
+    "intelligence": 37,
+    "coding": null,
+    "engineering": 43,
+    "agentic": null
+   },
+   "designArena": [
+    {
+     "arena": "agents",
+     "category": "fullstack",
+     "elo": 1378
+    },
+    {
+     "arena": "models",
+     "category": "codecategories",
+     "elo": 1343
+    },
+    {
+     "arena": "models",
+     "category": "uicomponent",
+     "elo": 1307
+    },
+    {
+     "arena": "models",
+     "category": "website",
+     "elo": 1319
+    }
+   ]
+  },
+  {
    "id": "z-ai/glm-5v-turbo",
    "name": "Z.ai: GLM 5V Turbo",
    "created": 1775061458,
@@ -9107,27 +8716,27 @@
     {
      "arena": "agents",
      "category": "fullstack",
-     "elo": 1124
+     "elo": 1198
     },
     {
      "arena": "agents",
      "category": "webapps",
-     "elo": 1093
+     "elo": 1087
     },
     {
      "arena": "models",
      "category": "codecategories",
-     "elo": 1210
+     "elo": 1270
     },
     {
      "arena": "models",
      "category": "uicomponent",
-     "elo": 1195
+     "elo": 1189
     },
     {
      "arena": "models",
      "category": "website",
-     "elo": 1218
+     "elo": 1269
     }
    ]
   }
