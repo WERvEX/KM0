@@ -121,7 +121,7 @@ type HandOffOutcome = AgentOutcome & {
 const EXIT_CANCELLED = 3;
 const TEST_TIMEOUT_MS = 15 * 60_000;
 const isAutomatedCli = (agent: string) => agent === "claude_code" || agent === "codex";
-const CONFLICT_MARKER = /^(?:<{7}|>{7}|\|{7})(?: |$)/m;
+const CONFLICT_MARKER = /^(?:<{7}|>{7}|\|{7})(?: |\r?$)/m;
 const TIER_RANK: Record<string, number> = { T3: 3, T2: 2, T1: 1 };
 
 function diffStats(diff: string): { files: number; added: number; removed: number } {
@@ -284,7 +284,6 @@ export class DirectRun implements RunningProcess {
   private cancelling: Promise<void> = Promise.resolve();
   private readonly activeRuns = new Set<AgentRun>();
   private readonly activeShells = new Set<ChildProcess>();
-  private activeTaskCount = 0;
   private activeClaudeCount = 0;
   private seqNo = 0;
   private spent = 0;
@@ -314,14 +313,14 @@ export class DirectRun implements RunningProcess {
     this.cancelled = true;
     for (const run of this.activeRuns) run.stop();
     for (const child of this.activeShells) killProcessTree(child, "SIGKILL");
-    this.cancelling = this.cancelInbox().catch(() => undefined);
+    this.cancelling = this.cancelling.then(() => this.cancelInbox()).catch(() => undefined);
   }
 
   kill(): void {
     this.cancelled = true;
     for (const run of this.activeRuns) run.kill();
     for (const child of this.activeShells) killProcessTree(child, "SIGKILL");
-    this.cancelling = this.cancelInbox().catch(() => undefined);
+    this.cancelling = this.cancelling.then(() => this.cancelInbox()).catch(() => undefined);
   }
 
   /** Run a shell command in `cwd` to its end, with a time limit and cancellation tracking. */
@@ -569,10 +568,13 @@ export class DirectRun implements RunningProcess {
     const running = new Map<number, Promise<void>>();
     const settledOk = (status: Status | undefined) => status === "passed" || status === "unjudged";
     const stopFile = join(options.runDir, "STOP");
+    let finished = false;
     const stopWatcher = setInterval(() => {
-      if (this.cancelled) return;
+      if (this.cancelled || finished) return;
       stat(stopFile).then(
-        () => this.terminate(),
+        () => {
+          if (!this.cancelled && !finished) this.terminate();
+        },
         () => undefined,
       );
     }, 500);
@@ -620,13 +622,11 @@ export class DirectRun implements RunningProcess {
           if (index < 0) break;
           const [task] = pending.splice(index, 1);
           if (!task) break;
-          this.activeTaskCount += 1;
           const promise = this.runTask(task, startCommit, results, branches, selected)
             .then((status) => {
               results.set(task.seq, status);
             })
             .finally(() => {
-              this.activeTaskCount -= 1;
               running.delete(task.seq);
             });
           running.set(task.seq, promise);
@@ -679,6 +679,7 @@ export class DirectRun implements RunningProcess {
       if (integration && integration.status !== "ready") return 1;
       return 0;
     } finally {
+      finished = true;
       clearInterval(stopWatcher);
       if (running.size > 0) {
         this.terminate();
@@ -1248,7 +1249,11 @@ export class DirectRun implements RunningProcess {
     }
 
     const merging = await git(worktree, ["rev-parse", "-q", "--verify", "MERGE_HEAD"], false);
+    const km0TrackedOnOther = Boolean(await git(worktree, ["ls-tree", "--name-only", otherBranch, "km0"], false));
     if (merging) {
+      if (!km0TrackedBefore && !km0TrackedOnOther && (await git(worktree, ["ls-files", "--", "km0"], false))) {
+        await git(worktree, ["rm", "-rf", "--cached", "--quiet", "--", "km0"], false);
+      }
       await git(worktree, ["add", "-A", "--", ".", ...EXCLUDES], false);
       const unmerged = await git(worktree, ["diff", "--name-only", "--diff-filter=U"], false);
       if (unmerged.trim()) {
@@ -1269,7 +1274,7 @@ export class DirectRun implements RunningProcess {
       } catch {
         return { resolved: false, files };
       }
-      if (!km0TrackedBefore && (await git(worktree, ["ls-files", "--", "km0"], false))) {
+      if (!km0TrackedBefore && !km0TrackedOnOther && (await git(worktree, ["ls-files", "--", "km0"], false))) {
         await git(worktree, ["rm", "-rf", "--cached", "--quiet", "--", "km0"]);
         await git(worktree, [...AUTHOR, "commit", "-q", "--no-verify", "--amend", "--no-edit"]);
       }
@@ -1459,7 +1464,7 @@ export class DirectRun implements RunningProcess {
         detail,
       };
     } finally {
-      if (finalOwned) await this.removeWorktree(worktree).catch(() => undefined);
+      if (finalOwned) await this.discard(worktree, finalBranch).catch(() => undefined);
     }
   }
 
@@ -1481,27 +1486,28 @@ export class DirectRun implements RunningProcess {
 
     if (step.agent === "claude_code") {
       if (!options.claudeCommand) return failed(text.noClaude);
-      const slots = Math.max(this.activeClaudeCount + 1, 1);
-      const left = options.budget !== null ? Math.max((options.budget - this.spent) / slots, 0.01) : null;
-      const eventsFile = join(options.runDir, eventsRel);
-      await mkdir(dirname(eventsFile), { recursive: true });
-      if (this.cancelled) return { ...base, stopReason: "cancelled", detail: "" };
       this.activeClaudeCount += 1;
-      const agentRun = runClaudeCode({
-        command: options.claudeCommand,
-        cwd: worktree,
-        prompt: `${text.claudeNote(branch)}\n\n---\n\n${prompt}`,
-        model: step.model,
-        env: step.env,
-        maxBudgetUsd: left,
-        eventsFile,
-        onLine: options.onLine,
-      });
-      this.activeRuns.add(agentRun);
+      let agentRun: AgentRun | null = null;
       try {
+        const slots = Math.max(this.activeClaudeCount, 1);
+        const left = options.budget !== null ? Math.max((options.budget - this.spent) / slots, 0.01) : null;
+        const eventsFile = join(options.runDir, eventsRel);
+        await mkdir(dirname(eventsFile), { recursive: true });
+        if (this.cancelled) return { ...base, stopReason: "cancelled", detail: "" };
+        agentRun = runClaudeCode({
+          command: options.claudeCommand,
+          cwd: worktree,
+          prompt: `${text.claudeNote(branch)}\n\n---\n\n${prompt}`,
+          model: step.model,
+          env: step.env,
+          maxBudgetUsd: left,
+          eventsFile,
+          onLine: options.onLine,
+        });
+        this.activeRuns.add(agentRun);
         return await agentRun.outcome;
       } finally {
-        this.activeRuns.delete(agentRun);
+        if (agentRun) this.activeRuns.delete(agentRun);
         this.activeClaudeCount -= 1;
       }
     }

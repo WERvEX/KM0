@@ -32,7 +32,13 @@ export const RunnerReport = z
     commit: z.string().nullable(),
     diff: z.string().nullable(),
     acceptance: z.array(z.string()).default([]),
-    attempts: z.array(z.object({ tier: z.string(), model: z.string(), cost: z.number() }).passthrough()).default([]),
+    attempts: z
+      .array(
+        z
+          .object({ tier: z.string(), model: z.string(), cost: z.number(), purpose: z.string().optional() })
+          .passthrough(),
+      )
+      .default([]),
   })
   .passthrough();
 export type RunnerReport = z.infer<typeof RunnerReport>;

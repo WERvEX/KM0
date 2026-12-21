@@ -324,12 +324,13 @@ describe("ConfigService", () => {
       codexCommand: "evil-codex",
       runnerCommand: "evil-runner",
       customTemplate: "evil-template",
+      runsDir: "/tmp/evil-runs",
       customEnv: { EVIL: "1" },
       directConcurrency: 5,
     };
 
     const summary = config.import(bundle);
-    expect(summary.executionCommandsSkipped).toBe(4);
+    expect(summary.executionCommandsSkipped).toBe(5);
     expect(summary.rolesSet).toBe(true);
     expect(execution.getSettings()).toMatchObject({
       kind: "direct",
@@ -337,10 +338,19 @@ describe("ConfigService", () => {
       codexCommand: "codex",
       runnerCommand: null,
       customTemplate: null,
+      runsDir: null,
       customEnv: {},
       directConcurrency: 5,
     });
     const fast = app.settings.listModels().find((m) => m.name === "Fast");
     expect(app.settings.getRoles().planner).toBe(fast?.id);
+
+    // Reordered identical customEnv keys must not be flagged as skipped.
+    execution.setSettings({ ...execution.getSettings(), customEnv: { A: "1", B: "2" } });
+    const reordered = config.export(false);
+    if (!reordered.execution) throw new Error("expected execution settings in bundle");
+    reordered.execution.customEnv = { B: "2", A: "1" };
+    const reorderedSummary = config.import(reordered);
+    expect(reorderedSummary.executionCommandsSkipped).toBe(0);
   });
 });

@@ -15,7 +15,7 @@
 | [SWE-Bench Pro V2](https://labs.scale.com/leaderboard/swe_bench_pro_public_v2) | 2026-11-06 | 36 | 0 | Long, multi-file changes in professional codebases (backend). The hard subset separates strong models; rows name the agent. |
 | [SWE-rebench](https://swe-rebench.com/) | 2026-07-01 | 107 | 9 | Fresh GitHub issues collected after each model's release, in one harness (backend, debugging); its TypeScript tasks inform frontend. |
 | [SWE-bench Verified and Multilingual](https://www.swebench.com/) | 2026-02-26 | 133 | 74 | Fixing real GitHub issues (backend, debugging). Verified anchors KM0's ability scale and, through its human time estimates, the difficulty of tasks. |
-| [Aider Polyglot](https://raw.githubusercontent.com/Aider-AI/aider/main/aider/website/_data/polyglot_leaderboard.yml) | 2025-10-03 | 69 | 31 | Small coding exercises in six languages, edited through Aider (general coding; older models only). |
+| [Aider Polyglot](https://raw.githubusercontent.com/Aider-AI/aider/main/aider/website/_data/polyglot_leaderboard.yml) | 2025-10-03 | 69 | 32 | Small coding exercises in six languages, edited through Aider (general coding; older models only). |
 
 ## 先验的评估
 
@@ -241,6 +241,7 @@ SWE-bench Verified 中 38 次 mini-SWE-agent 运行的逐题结果拟合 Rasch �
 | `Codestral 25.01` | 没有对应的模型 | aider-polyglot | 1 | — |
 | `command-a-03-2025-quality` | 没有对应的模型 | aider-polyglot | 1 | — |
 | `DeepSeek Chat V2.5` | 没有对应的模型 | aider-polyglot | 1 | — |
+| `DeepSeek R1` | 没有对应的模型 | aider-polyglot | 1 | — |
 | `DeepSeek R1 + claude-3-5-sonnet-20241022` | 没有对应的模型 | aider-polyglot | 1 | — |
 | `Devstral-2-123B-Instruct-2512` | 没有对应的模型 | swe-rebench | 1 | — |
 | `Devstral-Small-2-24B-Instruct-2512` | 没有对应的模型 | swe-rebench | 1 | — |

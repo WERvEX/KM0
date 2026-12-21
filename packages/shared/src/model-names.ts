@@ -110,9 +110,15 @@ export function createMatcher(catalog: CatalogModel[], aliases: Record<string, s
       add(sorted, sortedKey(words), model.id);
     }
   }
+  const rawAliasTable = new Map<string, string>();
   const aliasTable = new Map<string, string>();
+  const normRaw = (raw: string) => raw.trim().toLowerCase().replace(/\s+/g, " ");
   for (const [key, id] of Object.entries(aliases)) {
-    for (const tier of TIERS) aliasTable.set(exactKey(nameWords(key, tier)), id);
+    rawAliasTable.set(normRaw(key), id);
+    // Keep disambiguating parenthetical versions/tags (e.g. "(0528)") from collapsing onto the base model name.
+    if (!/\([^)]*\d[^)]*\)/.test(key)) {
+      for (const tier of TIERS) aliasTable.set(exactKey(nameWords(key, tier)), id);
+    }
   }
   const known = new Set(catalog.map((model) => model.id));
 
@@ -120,6 +126,8 @@ export function createMatcher(catalog: CatalogModel[], aliases: Record<string, s
     match(raw) {
       const trimmed = raw.trim();
       if (known.has(trimmed)) return { id: trimmed };
+      const rawAlias = rawAliasTable.get(normRaw(trimmed));
+      if (rawAlias) return known.has(rawAlias) ? { id: rawAlias } : { problem: "unmatched", candidates: [rawAlias] };
       for (const tier of TIERS) {
         const words = nameWords(raw, tier);
         const alias = aliasTable.get(exactKey(words));

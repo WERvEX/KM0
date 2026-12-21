@@ -84,5 +84,5 @@ function signed(): boolean {
   const verify = spawnSync("codesign", ["--verify", "--deep", bundle]);
   if (verify.status !== 0) return false;
   const info = spawnSync("codesign", ["-dv", bundle], { encoding: "utf8" });
-  return /^Authority=/m.test(info.stderr ?? "");
+  return info.status === 0 && /^Authority=/m.test(info.stderr ?? "");
 }

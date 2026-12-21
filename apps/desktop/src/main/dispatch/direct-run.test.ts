@@ -265,6 +265,7 @@ describe("the MCP server's file tools stay in the worktree", () => {
     expect(await insideWorktree(root, ".GIT/config")).toBeNull();
     expect(await insideWorktree(root, ".git./config")).toBeNull();
     expect(await insideWorktree(root, ".git /config")).toBeNull();
+    expect(await insideWorktree(root, ".git::$DATA/config")).toBeNull();
     if (process.platform !== "win32") {
       expect(await insideWorktree(root, "escape/secret.txt")).toBeNull();
       expect(await insideWorktree(root, "dangling")).toBeNull();
@@ -275,7 +276,7 @@ describe("the MCP server's file tools stay in the worktree", () => {
     const root = mkdtempSync(join(tmpdir(), "km0-mcp-race-"));
     const worktree = mkdtempSync(join(tmpdir(), "km0-mcp-wt-"));
     writeFileSync(join(worktree, "secret.txt"), "hello\n");
-    const { putTask } = await import("./inbox");
+    const { findTask, putTask } = await import("./inbox");
     await putTask(root, {
       version: 1,
       ref: "r1/01",
@@ -297,6 +298,10 @@ describe("the MCP server's file tools stay in the worktree", () => {
       claimedAt: null,
       report: null,
     });
+    expect(await findTask(root, "r1/01")).not.toBeNull();
+    expect(await findTask(root, "r1:01")).toBeNull();
+    expect(await findTask(root, "r1 01")).toBeNull();
+
     const clientA = await desktop(root);
     const clientB = await desktop(root);
     const [a, b] = await Promise.all([clientA.call("km0_next_task"), clientB.call("km0_next_task")]);
@@ -308,6 +313,8 @@ describe("the MCP server's file tools stay in the worktree", () => {
     const owner = a.text.includes("Took task r1/01") ? clientA : clientB;
     const denied = await other.call("km0_read_file", { task_ref: "r1/01", path: "secret.txt" });
     expect(denied.isError).toBe(true);
+    const reportDenied = await other.call("km0_report", { task_ref: "r1/01", status: "done", summary: "hijack" });
+    expect(reportDenied.isError).toBe(true);
     const allowed = await owner.call("km0_read_file", { task_ref: "r1/01", path: "secret.txt" });
     expect(allowed.isError).toBe(false);
     expect(allowed.text).toContain("hello");

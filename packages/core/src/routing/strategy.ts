@@ -195,7 +195,7 @@ function strictBetter(a: Candidate, b: Candidate): number {
   if (a.capable !== b.capable) return a.capable ? -1 : 1;
   if (a.native !== b.native) return a.native ? -1 : 1;
   if (a.preference !== b.preference) return a.preference - b.preference;
-  if (a.agent !== b.agent) return a.agent.localeCompare(b.agent);
+  if (a.agent !== b.agent) return a.agent < b.agent ? -1 : 1;
   return a.modelRef - b.modelRef;
 }
 
@@ -219,7 +219,11 @@ function pickBest(list: Candidate[]): Candidate | null {
       if (a.capable !== b.capable) return a.capable ? -1 : 1;
       if (a.native !== b.native) return a.native ? -1 : 1;
       if (a.preference !== b.preference) return a.preference - b.preference;
-      return strictBetter(a, b);
+      const ac = a.expectedCost ?? Number.POSITIVE_INFINITY;
+      const bc = b.expectedCost ?? Number.POSITIVE_INFINITY;
+      if (ac !== bc) return ac - bc;
+      if (a.agent !== b.agent) return a.agent < b.agent ? -1 : 1;
+      return a.modelRef - b.modelRef;
     })[0] ?? null
   );
 }

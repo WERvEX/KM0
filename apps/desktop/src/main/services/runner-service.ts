@@ -407,9 +407,7 @@ function safeJson(text: string): unknown {
 
 /** The KM0 tier the Runner finished the task on: its last non-merge attempt's base tier; null when it never ran. */
 function finishedTier(report: RunnerReport): Tier | null {
-  const lastTask = [...report.attempts]
-    .reverse()
-    .find((attempt) => (attempt as { purpose?: string }).purpose !== "merge");
+  const lastTask = [...report.attempts].reverse().find((attempt) => attempt.purpose !== "merge");
   const raw = (lastTask?.tier ?? report.solved_tier ?? "").replace(/-\d+$/, "");
   const parsed = Tier.safeParse(raw);
   return parsed.success ? parsed.data : null;

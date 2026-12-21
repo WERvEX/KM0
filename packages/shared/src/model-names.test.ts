@@ -87,4 +87,14 @@ describe("createMatcher", () => {
     expect(loose.match("gpt-9")).toEqual({ problem: "ambiguous", candidates: ["a/gpt-9", "b/gpt-9"] });
     expect(matcher.match("openai/gpt-4o")).toEqual({ id: "openai/gpt-4o" });
   });
+
+  it("keeps digit-parenthetical aliases from capturing the base model name and strips ~vendor prefixes", () => {
+    expect(nameWords("~deepseek/deepseek-r1-0528")).toEqual(["deepseek", "r1", "0528"]);
+    const r1 = createMatcher([{ id: "deepseek/deepseek-r1-0528", name: "DeepSeek: R1 0528" }], {
+      "DeepSeek R1 (0528)": "deepseek/deepseek-r1-0528",
+    });
+    expect(r1.match("DeepSeek R1 (0528)")).toEqual({ id: "deepseek/deepseek-r1-0528" });
+    expect(r1.match("DeepSeek-R1-0528")).toEqual({ id: "deepseek/deepseek-r1-0528" });
+    expect(r1.match("DeepSeek R1")).toEqual({ problem: "unmatched", candidates: [] });
+  });
 });

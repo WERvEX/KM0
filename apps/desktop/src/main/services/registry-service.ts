@@ -18,7 +18,11 @@ interface Stored {
 }
 
 function compareRegistry(a: ModelRegistry, b: ModelRegistry): number {
-  return a.dataDate.localeCompare(b.dataDate) || a.generatedAt.localeCompare(b.generatedAt);
+  if (a.dataDate !== b.dataDate) return a.dataDate < b.dataDate ? -1 : 1;
+  const ta = Date.parse(a.generatedAt);
+  const tb = Date.parse(b.generatedAt);
+  if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
+  return a.generatedAt === b.generatedAt ? 0 : a.generatedAt < b.generatedAt ? -1 : 1;
 }
 
 /**

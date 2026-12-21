@@ -160,23 +160,29 @@ export class ConfigService {
           "customTemplate",
           "customCwd",
           "configFile",
+          "runsDir",
         ] as const;
-        let skippedCustomTemplate = false;
+        let skippedCustomField = false;
         for (const field of stringFields) {
           if (incoming[field] !== null && incoming[field] !== current[field]) {
             safe[field] = current[field];
             summary.executionCommandsSkipped += 1;
-            if (field === "customTemplate") skippedCustomTemplate = true;
+            if (field === "customTemplate" || field === "customCwd") skippedCustomField = true;
           }
         }
-        if (
-          Object.keys(incoming.customEnv).length > 0 &&
-          JSON.stringify(incoming.customEnv) !== JSON.stringify(current.customEnv)
-        ) {
+        const incomingKeys = Object.keys(incoming.customEnv);
+        const currentKeys = Object.keys(current.customEnv);
+        const envDiffers =
+          incomingKeys.length !== currentKeys.length ||
+          incomingKeys.some(
+            (key) => !Object.hasOwn(current.customEnv, key) || incoming.customEnv[key] !== current.customEnv[key],
+          );
+        if (incomingKeys.length > 0 && envDiffers) {
           safe.customEnv = current.customEnv;
           summary.executionCommandsSkipped += 1;
+          skippedCustomField = true;
         }
-        if (incoming.kind === "custom" && skippedCustomTemplate) {
+        if (incoming.kind === "custom" && (skippedCustomField || safe.customTemplate === null)) {
           safe.kind = current.kind;
         }
         this.options.execution.setSettings(safe);

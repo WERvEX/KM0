@@ -81,8 +81,8 @@ const TEXT = {
 const reply = (text: string, isError = false) => ({ content: [{ type: "text" as const, text }], isError });
 
 const isOutside = (rel: string) => rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel);
-// On Windows NTFS, `.git.` and `.git ` resolve to `.git`.
-const isGitSegment = (segment: string) => segment.replace(/[. ]+$/, "").toLowerCase() === ".git";
+// On Windows NTFS, `.git.`, `.git `, and `.git::$DATA` resolve to `.git`.
+const isGitSegment = (segment: string) => (segment.split(":")[0] ?? "").replace(/[. ]+$/, "").toLowerCase() === ".git";
 const hasGitSegment = (rel: string) => rel.split(/[\\/]/).some(isGitSegment);
 
 async function realTarget(target: string): Promise<string> {
@@ -121,7 +121,7 @@ async function listFiles(root: string, start: string): Promise<{ files: string[]
   const walk = async (dir: string): Promise<boolean> => {
     const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (SKIPPED.has(entry.name.toLowerCase())) continue;
+      if (isGitSegment(entry.name) || SKIPPED.has(entry.name.toLowerCase())) continue;
       const full = join(dir, entry.name);
       const rel = relative(root, full).split(sep).join("/");
       if (entry.isDirectory()) {
@@ -184,8 +184,22 @@ export function createKm0McpServer(inboxDir: string, version = "1.2.1"): McpServ
     },
     async () => {
       const tasks = await readInbox(inboxDir);
-      const open = tasks.find((task) => task.state === "claimed" && (task.claimedBy === sessionId || !task.claimedBy));
-      if (open) return reply(TEXT[open.language].task(open, true));
+      const openTask = tasks.find(
+        (task) => task.state === "claimed" && (task.claimedBy === sessionId || !task.claimedBy),
+      );
+      if (openTask) {
+        if (!openTask.claimedBy) {
+          let didStamp = false;
+          const stamped = await updateTask(inboxDir, openTask.ref, (task) => {
+            if (task.state !== "claimed" || (task.claimedBy && task.claimedBy !== sessionId)) return null;
+            didStamp = true;
+            return { ...task, claimedBy: sessionId };
+          });
+          if (didStamp && stamped) return reply(TEXT[stamped.language].task(stamped, true));
+        } else {
+          return reply(TEXT[openTask.language].task(openTask, true));
+        }
+      }
       for (const waiting of tasks.filter((task) => task.state === "waiting")) {
         let didClaim = false;
         const claimed = await updateTask(inboxDir, waiting.ref, (task) => {
@@ -321,21 +335,23 @@ export function createKm0McpServer(inboxDir: string, version = "1.2.1"): McpServ
     async ({ task_ref, status, summary, contracts, downstream_notes }) => {
       const opened = await open(task_ref);
       if ("error" in opened) return opened.error;
-      await updateTask(inboxDir, task_ref, (task) =>
-        task.state === "claimed"
-          ? {
-              ...task,
-              state: "done",
-              report: {
-                status,
-                summary,
-                ...(contracts && contracts.length > 0 ? { contracts } : {}),
-                ...(downstream_notes?.trim() ? { downstreamNotes: downstream_notes.trim() } : {}),
-                at: new Date().toISOString(),
-              },
-            }
-          : null,
-      );
+      let didReport = false;
+      await updateTask(inboxDir, task_ref, (task) => {
+        if (task.state !== "claimed" || (task.claimedBy && task.claimedBy !== sessionId)) return null;
+        didReport = true;
+        return {
+          ...task,
+          state: "done",
+          report: {
+            status,
+            summary,
+            ...(contracts && contracts.length > 0 ? { contracts } : {}),
+            ...(downstream_notes?.trim() ? { downstreamNotes: downstream_notes.trim() } : {}),
+            at: new Date().toISOString(),
+          },
+        };
+      });
+      if (!didReport) return reply(TEXT[opened.task.language].closed(task_ref), true);
       return reply(TEXT[opened.task.language].reported);
     },
   );

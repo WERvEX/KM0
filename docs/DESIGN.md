@@ -217,13 +217,13 @@ KM0 共内置 8 个预设 Agent（`PRESET_AGENT_IDS`），另支持用户定义�
 
 - **执行过程**（`apps/desktop/src/main/dispatch/direct-run.ts`，在主进程里运行）：
   1. **并行 DAG 调度**：按依赖关系动态调度互不依赖的就绪任务并发执行（`maxConcurrency`，默认 3，范围 1–6）。每个任务在运行目录下建独立 worktree，分支 `km0/<run_id>/<NN>`；有多个上游时依次合并上游分支。
-  2. **合并冲突协调**：多上游合并或最终集成冲突时，若启用 `resolveConflicts`（默认开启），自动调度可用的最强 CLI Agent（Claude Code / Codex）以 `KM0_MERGE_CONFLICT` 提示词解决冲突，随后校验冲突标记已清除且（若 Agent 自行提交）原 `HEAD` 与待合并分支均为祖先并剥离误提交的 `km0/`，否则回滚并阻塞/报告冲突。
+  2. **合并冲突协调**：多上游合并或最终集成冲突时，若启用 `resolveConflicts`（默认开启），自动调度可用的 CLI Agent（任务自身为 CLI Agent 时优先用其初始步骤，否则取最强可用的 Claude Code / Codex）以 `KM0_MERGE_CONFLICT` 提示词解决冲突，随后校验冲突标记已清除且（若 Agent 自行提交）原 `HEAD` 与待合并分支均为祖先并剥离误提交的 `km0/`，否则回滚并阻塞/报告冲突。
   3. **上下文交接**：把交接包的 `km0/` 复制进 worktree，并写入上游任务的结构化交接说明 `km0/upstream.md`（来自 `handoffs/<NN>.json`）。
   4. **测试、内联 EARS 验收与自愈**：Agent 结束后提交剩余改动（不含 `km0/`），有测试命令就运行。若启用内联 EARS 验收门，在解锁下游前用规划模型评审改动（临时异常重试 1 次，持续失败则判任务失败并阻塞下游）。测试或验收不通过时，自动化 CLI 任务先带反馈做原位修复（`KM0_REPAIR`，默认最多 1 次）；仍失败或出错则重置回基线并沿 `task.escalations`（含跨 Agent）升级重做。
   5. **最终集成分支**：所有任务完成后，把所有并行叶子分支集成为 `km0/<run_id>/final`，写出 `diffs/final.diff`（如配置了 `repoTestCommand` 则在该分支上验证），并在运行面板中提供查看差异、合并和检出操作。
   6. **报告与停止**：写报告（`report_version: 2`，记录 `agent`、`attempts[].agent` / `purpose`、`escalations[].from_agent` / `to_agent` 及 `handoff`），删掉 worktree，保留分支；运行目录内轮询 `STOP` 文件（每 500 ms）以支持与 KM0 Runner 一致的优雅停止。
 
-  运行目录里的 `progress.jsonl`、`reports/`、`diffs/`、`summary.json`、`acceptance.jsonl`、`handoffs/`、`STOP` 和退出码（0、1、3）与 KM0 Runner 对齐。进度事件除 `task_waiting` / `task_claimed` 外，还包括 `task_judged`、`task_escalated` 和 `integration_finished`。
+  运行目录里的 `progress.jsonl`、`reports/`、`diffs/`、`summary.json`、`acceptance.jsonl`、`handoffs/`、`STOP` 和退出码（0、1、3）与 KM0 Runner 对齐。进度事件除 `task_waiting` / `task_claimed` 外，还包括 `task_judged`、`escalation` 和 `integration_finished`。
 - **Claude Code**（`dispatch/claude-code.ts`）：
   - 命令：`claude -p --output-format stream-json --verbose --permission-mode acceptEdits --model <模型> [--max-budget-usd <剩余预算>] --allowedTools …`，提示词从 stdin 传入。剩余预算按活跃的 Claude Code 任务数均分。
   - 读输出：每次工具调用算一步，并写进“最近的输出”；`result` 事件给出花费、token 用量和是否出错。
@@ -298,7 +298,8 @@ km0/
 │  ├─ src/preload    只暴露契约里定义的 API
 │  ├─ src/renderer   React 界面
 │  └─ src/web        网页调试版入口（sql.js + IndexedDB）
-└─ e2e/              Playwright 端到端测试与更新测试
+├─ e2e/              Playwright 端到端测试
+└─ e2e-packaged/     打包安装与自动更新测试
 ```
 
 ## 数据模型与 IPC 接口

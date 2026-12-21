@@ -90,8 +90,10 @@ export function priorAbility(
 
 /** What an agent adds to a model's ability: from the registry, or the share every native or other agent gets. */
 export function agentOffset(registry: ModelRegistry, agent: AgentId, native: boolean): Estimate {
-  const normalized = agent.replace(/[-_]/g, "");
-  const known = registry.agents.find((item) => item.id === agent || item.id.replace(/[-_]/g, "") === normalized);
+  const normalized = agent.replace(/-/g, "_");
+  const known =
+    registry.agents.find((item) => item.id === agent) ??
+    registry.agents.find((item) => item.id.replace(/-/g, "_") === normalized);
   if (known) return native ? known.offset.native : known.offset.foreign;
   const fallback = (registry.fallback ?? DEFAULT_FALLBACK).agent;
   return native ? fallback.native : fallback.foreign;
