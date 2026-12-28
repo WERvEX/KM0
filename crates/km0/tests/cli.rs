@@ -67,3 +67,25 @@ esac
     assert!(output.status.success(), "{:?}", output);
     assert_eq!(output.stdout, b"final-result\n");
 }
+
+#[test]
+fn doctor_only_inspects_path_without_running_agents() {
+    let dir = std::env::temp_dir().join(format!("km0 doctor {}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    for name in ["codex", "claude"] {
+        fs::write(dir.join(name), "#!/bin/sh\necho ran > marker\n").unwrap();
+    }
+    fs::set_permissions(dir.join("codex"), fs::Permissions::from_mode(0o700)).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_km0"))
+        .current_dir(&dir)
+        .env("PATH", &dir)
+        .arg("doctor")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report[1]["executable"], dir.join("codex").to_str().unwrap());
+    assert!(report[0]["executable"].is_null() && report[2]["executable"].is_null());
+    assert!(!dir.join("marker").exists());
+    fs::remove_dir_all(dir).unwrap();
+}

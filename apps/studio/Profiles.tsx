@@ -13,6 +13,54 @@ export type Settings = {
   external: boolean;
   config: Config | null;
 };
+type ToolInfo = { name: "git" | "codex" | "claude"; executable: string | null; entry: string | null; hint: string };
+function Diagnostics() {
+  const [tools, show] = useState<ToolInfo[]>([]);
+  const [checking, check] = useState(false);
+  const [error, fail] = useState("");
+  async function refresh() {
+    check(true);
+    fail("");
+    show([]);
+    try {
+      show(await invoke<ToolInfo[]>("doctor"));
+    } catch (e) {
+      fail(String(e));
+    } finally {
+      check(false);
+    }
+  }
+  return (
+    <section className="tool-check" aria-label="本机工具检查">
+      <button type="button" disabled={checking} onClick={refresh}>
+        {checking ? "检查中…" : tools.length ? "重新检查" : "检查本机工具"}
+      </button>
+      <div aria-live="polite">
+        {error}
+        {tools.map((tool) => (
+          <div key={tool.name}>
+            <strong>{{ git: "Git", codex: "Codex", claude: "Claude Code" }[tool.name]}</strong>
+            {tool.executable ? (
+              <details>
+                <summary>已找到 · {tool.entry ? "Node.js 入口" : "查看路径"}</summary>
+                <code>{tool.executable}</code>
+                {tool.entry && <code>{tool.entry}</code>}
+              </details>
+            ) : (
+              <span>未找到 · {tool.hint}</span>
+            )}
+          </div>
+        ))}
+        {tools.length > 0 && (
+          <p>
+            仅检查当前 PATH，不启动工具或验证登录。只需配置你使用的智能体。若终端能找到而这里找不到，请从该终端启动
+            Studio，或更新系统 PATH 后重新登录桌面。
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
 export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s: Settings) => void }) {
   const [profiles, set] = useState(() => Object.entries(settings.config?.profiles ?? {}));
   const [primary, select] = useState(settings.config?.primary ?? "");
@@ -43,6 +91,7 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
   return (
     <>
       <p>只启用你已安装、已登录的本机 CLI。使用其现有账户和计费设置。模型 ID 请与 CLI 保持一致。</p>
+      <Diagnostics />
       <fieldset disabled={busy || settings.external}>
         {profiles.map(([id, p]) => (
           <div key={id} className="profile">

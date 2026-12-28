@@ -2,14 +2,20 @@
 
 目标是让 KM0 单独完成对话、任务规划、本机智能体调度、变更检查和验收。安装和启动都不应探测、下载或拉起 Runner 与 TerraceMem。两个扩展应在用户分别启用后才建立连接，禁用任意一个都保留已有项目和会话。
 
-## Windows 与 Linux x64（Preview 13）
+## Windows 与 Linux x64（Preview 14）
 
 使用便携包时请完整解压。两个平台都支持把项目目录作为启动参数传入，优先于环境变量 KM0_PROJECT_DIR，未指定时使用当前工作目录。请打开可信的 Git 项目。Runner 与 TerraceMem 可分别启用，默认不连接。两个包均为未签名开发构建。
+
+### 首次运行与工具检查
+
+旧版 Electron KM0 可以保留。Studio 独立安装和配置，不能从旧版自动升级。Windows 用户可先解压 ZIP，运行 ` .\km0-studio.exe --choose`，选择可信的 Git 项目。打开「智能体 → 检查本机工具」，展开已找到的工具查看路径。只需启用你想使用的智能体。也可在 PowerShell 运行 `.\km0.exe doctor`，Linux 运行 `./km0 doctor`。
+
+检查只扫描 PATH 中的绝对目录，不启动工具，不读取登录信息，不调用模型。若终端和桌面结果不同，检查桌面进程继承的 PATH。已找到文件不保证登录有效、权限足够或模型可用。路径可能含用户名，分享诊断输出前请脱敏。先用 `/status` 验证 Git，再测试已配置的模型。
 
 ### 从系统菜单启动
 
 - Windows 安装版运行 Setup.exe，默认装入当前用户的 LocalAppData 下 Programs/KM0 Studio。安装前请关闭旧版。可从系统「已安装的应用」卸载。仍需 Git 和 WebView2 Runtime。
-- Linux 安装版面向 Debian 13 amd64，依赖 glibc 2.39 或更高版本。下载后在所在目录执行 `sudo apt install ./km0-studio-preview13-amd64.deb`，卸载用 `sudo apt remove km0-studio`。可选 Runner 位于 `/usr/share/km0-studio/runner/studio.py`。
+- Linux 安装版面向 Debian 13 amd64，依赖 glibc 2.39 或更高版本。下载后在所在目录执行 `sudo apt install ./km0-studio-preview14-amd64.deb`，卸载用 `sudo apt remove km0-studio`。可选 Runner 位于 `/usr/share/km0-studio/runner/studio.py`。
 - 打开系统菜单中的 KM0 Studio，选择本机项目目录。取消选择会退出本次启动。侧栏的「打开项目」为另一个项目启动新进程，不关闭当前任务。请避免多窗口同时修改相同的项目或智能体配置。卸载保留用户数据。
 - 便携版可运行 `km0-studio --choose` 或 `.\km0-studio.exe --choose`。从系统菜单启动只继承桌面会话环境，若 CLI 或扩展仅在终端可用，请从该终端启动。
 - 本轮 Linux 验证包括目录选择及启动。Windows 安装器已生成，仍待原生系统测试。安装包和便携包均未签名。
@@ -165,12 +171,12 @@ KM0_CHROMIUM=/usr/bin/chromium node apps/studio/smoke.mjs
 
 ## 进度估算
 
-Preview 13 的整体重构进度约 73%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
+Preview 14 的整体重构进度约 74%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
 
 | 模块 | 已完成分值 / 权重 | 主要剩余工作 |
 | --- | --- | --- |
 | 独立桌面端和聊天 | 17 / 20 | 会话管理、长任务交互 |
-| 本机 CLI 与原生工具 | 12 / 20 | 真实账户兼容性、工具授权事件、可选 API 兜底 |
+| 本机 CLI 与原生工具 | 13 / 20 | 真实账户兼容性、工具授权事件、可选 API 兜底 |
 | 任务分派与学习 | 15 / 20 | 榜单数据、编辑结果反馈、长任务动态规划 |
 | 修改与验收 | 14 / 20 | 新增和删除文件、待审提案恢复、隔离与回退 |
 | Runner 与 TerraceMem 可选接入 | 8 / 10 | Runner 自动检查点、TerraceMem 真实服务联调 |

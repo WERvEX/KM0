@@ -3,6 +3,7 @@ pub mod claude;
 pub mod codex;
 pub mod edit;
 mod platform;
+pub use platform::{ToolInfo, doctor};
 pub mod routing;
 pub mod verify;
 use serde::{Deserialize, Serialize};

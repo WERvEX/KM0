@@ -797,3 +797,33 @@ fieldset {
   font-size: 13px;
   padding: 4px 8px;
 }
+.tool-check {
+  background: #f5f8f6;
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.native .tool-check button {
+  color: #116b52;
+  font-weight: 550;
+}
+.tool-check [aria-live] > div {
+  display: grid;
+  grid-template-columns: 95px minmax(0, 1fr);
+  align-items: baseline;
+  padding: 6px 0;
+  line-height: 1.55;
+}
+.tool-check code {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.native .tool-check span {
+  color: #995019;
+}
+.native .tool-check details summary {
+  cursor: pointer;
+  color: #10654f;
+}

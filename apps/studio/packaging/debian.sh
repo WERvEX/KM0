@@ -9,7 +9,7 @@ trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/DEBIAN"
 cat >"$root/DEBIAN/control" <<'CONTROL'
 Package: km0-studio
-Version: 2.0.0~preview13
+Version: 2.0.0~preview14
 Architecture: amd64
 Maintainer: KM0 Studio contributors <noreply@users.noreply.github.com>
 Section: devel

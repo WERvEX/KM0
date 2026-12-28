@@ -603,6 +603,13 @@ fn resumable(desktop: State<Desktop>, id: String) -> bool {
         .as_ref()
         .is_some_and(|(key, _)| key == &id)
 }
+#[tauri::command]
+async fn doctor() -> Result<Vec<km0::ToolInfo>, String> {
+    tauri::async_runtime::spawn_blocking(km0::doctor)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 fn main() {
     let Some(project) = startup::resolve().expect("无法打开项目目录") else {
         return;
@@ -648,6 +655,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             startup::open_project,
+            doctor,
             memory::recall,
             memory::commit_memory,
             settings,
