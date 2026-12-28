@@ -2,7 +2,7 @@
 
 目标是让 KM0 单独完成对话、任务规划、本机智能体调度、变更检查和验收。安装和启动都不应探测、下载或拉起 Runner 与 TerraceMem。两个扩展应在用户分别启用后才建立连接，禁用任意一个都保留已有项目和会话。
 
-## Windows 与 Linux x64（Preview 19）
+## Windows 与 Linux x64（Preview 20）
 
 使用便携包时请完整解压。两个平台都支持把项目目录作为启动参数传入，优先于环境变量 KM0_PROJECT_DIR，未指定时使用当前工作目录。请打开可信的 Git 项目。Runner 与 TerraceMem 可分别启用，默认不连接。两个包均为未签名开发构建。
 
@@ -33,6 +33,12 @@
 首页的「检查变更」和「探索项目」会填入草稿，按发送后执行。侧栏可以按问题、回答和路径筛选本项目的对话。切换对话时，在当前窗口内保留未发送的文字和路径，重新进入时请重新选择是否允许原生编辑、Runner 和双人协作。窗口关闭后未发送的草稿不会保存。
 
 执行时底部显示当前阶段、执行配置和本次操作用时。切换对话后点击该状态栏可返回任务。首页波形、执行指示与面板过渡遵循系统减少动态效果的偏好。
+
+### 整理对话
+
+点击对话顶部的归档按钮即可收起对话。侧栏「归档」支持搜索、恢复和重新打开，发送新消息会移回当前对话。归档保留本项目统计。只有归档后的对话可以再次确认移除，移除会清除 WebView 中该条对话和对应评价。不会清除 CLI 原始会话、映射文件、项目文件或外部记忆。进行中的任务、未处理的提案、草稿、暂存、恢复点和可撤销记录可能使操作暂不可用。
+
+如果本机记录损坏或发现其他窗口改写了记录，当前窗口会提示并停止覆盖原数据。请先保留未保存内容，避免同时在多个窗口操作同一项目。
 
 ### 跨重启暂存提案
 
@@ -67,10 +73,10 @@
 ### 从系统菜单启动
 
 - Windows 安装版运行 Setup.exe，默认装入当前用户的 LocalAppData 下 Programs/KM0 Studio。安装前请关闭旧版。可从系统「已安装的应用」卸载。仍需 Git 和 WebView2 Runtime。
-- Linux 安装版面向 Debian 13 amd64，依赖 glibc 2.39 或更高版本。下载后在所在目录执行 `sudo apt install ./km0-studio-preview17-amd64.deb`，卸载用 `sudo apt remove km0-studio`。可选 Runner 位于 `/usr/share/km0-studio/runner/studio.py`。
+- Linux 安装版面向 Debian 13 amd64，依赖 glibc 2.39 或更高版本。下载后在所在目录执行 `sudo apt install ./studio-Linux-x64.deb`，卸载用 `sudo apt remove km0-studio`。可选 Runner 位于 `/usr/share/km0-studio/runner/studio.py`。
 - 打开系统菜单中的 KM0 Studio，选择本机项目目录。取消选择会退出本次启动。侧栏的「打开项目」为另一个项目启动新进程，不关闭当前任务。请避免多窗口同时修改相同的项目或智能体配置。卸载保留用户数据。
 - 便携版可运行 `km0-studio --choose` 或 `.\km0-studio.exe --choose`。从系统菜单启动只继承桌面会话环境，若 CLI 或扩展仅在终端可用，请从该终端启动。
-- 本轮 Linux 验证包括目录选择及启动。Windows 安装器已生成，仍待原生系统测试。安装包和便携包均未签名。
+- 本轮 Linux 验证包括目录选择及启动。Windows 已验证原生窗口启动与关闭，安装流程另行验证。安装包和便携包均未签名。
 
 ### Windows 10/11 x64
 
@@ -82,7 +88,7 @@
 
 启动前确保已登录的 codex.exe 或 claude.exe 在 PATH 里。也支持常规 npm 全局目录中的 .cmd 与对应的 JS 入口，需有 node.exe。KM0 直接调用入口脚本，不解析自定义批处理文件。Runner 和 Python 测试优先使用 py -3，随后查找 python.exe 与 python3.exe。使用可选 Runner 时先执行 `$env:KM0_RUNNER = (Resolve-Path .\optional\runner\studio.py).Path`。项目内文件名支持正斜杠及反斜杠。配置 JSON 里的 Windows 路径建议用正斜杠。
 
-本包在 Linux 上交叉编译。已检查 x64 PE 类型、GUI 子系统和 DLL 导入，并交叉编译测试程序。尚未在真实 Windows 上启动或运行测试。仓库 .github/workflows/studio.yml 提供 Windows MSVC 和 Ubuntu 原生构建及测试任务，产出独立核心包，不含可选 Runner。
+[Studio desktop 原生工作流（Preview 18，124d4d5）](https://github.com/WERvEX/KM0/actions/runs/52338493268) 已在 Windows 和 Ubuntu 通过。Windows MSVC 运行 Rust 测试，构建 Studio，启动临时 Git 项目，检查窗口标题、响应状态和正常退出，生成 ZIP 和 NSIS。此检查不验证 WebView 内完整交互或真实账户。Linux 上的 Windows GNU 交叉编译和旧 Electron CI 单独记录。
 
 ### Linux x64
 
@@ -236,9 +242,11 @@ pnpm studio
 ```sh
 pnpm studio:build
 KM0_CHROMIUM=/usr/bin/chromium node apps/studio/smoke.mjs
+KM0_CHROMIUM=/usr/bin/chromium node apps/studio/desktop-smoke.mjs
+node --experimental-strip-types --test apps/studio/scores.test.mjs
 ```
 
-已用 Playwright 安装 Chromium 时可以省略 KM0_CHROMIUM。
+已用 Playwright 安装 Chromium 时可以省略 KM0_CHROMIUM。desktop-smoke.mjs 使用生产 React 入口和模拟 IPC，核对评分、分组失败恢复、更新确认、归档移除和并发记录保护。
 
 ## 预览分支检查
 
@@ -255,20 +263,20 @@ cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml workflow::s
 
 该测试使用独立临时目录、真实 Git、Python unittest、Tauri 命令和本地模拟 CLI。覆盖问答委派、编辑、失败返工、复核、拒绝旧版本、再测试、写入、撤销、下一次分派读取反馈及放弃提案。无需 Runner 或 TerraceMem。
 
-可选执行 `cargo build --locked` 后运行 `python3 apps/studio/codex-smoke.py`。此项要求 PATH 下有 Codex CLI，使用临时 HOME 和 CODEX_HOME，本机回环服务提供固定的 Responses 事件，检查规划、执行、复核的模型顺序和输出。未验证真实账号、模型质量或 Claude Code 版本兼容性。
+可选执行 `cargo build --locked` 后运行 `python3 apps/studio/codex-smoke.py`。此项要求 PATH 下有 Codex CLI，使用临时 HOME 和 CODEX_HOME，本机回环服务提供固定的 Responses 事件，检查规划、执行、复核的模型顺序和输出，以及真实 App Server 的创建和续接。python3 apps/studio/claude-smoke.py 使用真实 Claude Code 和本机 Messages 响应验证续接。两项均不验证真实账号和模型质量。
 
 ## 进度估算
 
-Preview 19 的整体重构进度约 92%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
+Preview 20 的整体重构进度约 93%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
 
 | 模块 | 已完成分值 / 权重 | 主要剩余工作 |
 | --- | --- | --- |
-| 独立桌面端和聊天 | 19 / 20 | 历史会话归档和清理 |
+| 独立桌面端和聊天 | 19 / 20 | 长会话容量和多窗口同步 |
 | 本机 CLI 与原生工具 | 18 / 20 | 真实账户兼容性、工具授权事件、更多网关兼容性 |
 | 任务分派与学习 | 19 / 20 | 授权榜单同步与任务级反馈 |
 | 修改与验收 | 19 / 20 | 混合文件操作、操作系统级隔离 |
 | Runner 与 TerraceMem 可选接入 | 9 / 10 | TerraceMem 真实服务联调与恢复演练 |
-| 发布与兼容性 | 8 / 10 | Windows 原生实测、安装升级、发布签名和长期运行验证 |
+| 发布与兼容性 | 9 / 10 | 安装升级、发布签名和长期运行验证 |
 
 ## 试用 Rust CLI
 

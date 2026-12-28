@@ -1,10 +1,11 @@
 # Execute the Studio GUI in a disposable Git project on a native Windows runner.
+param([string]$BinaryPath = "apps/studio/src-tauri/target/release/km0-studio.exe")
 $ErrorActionPreference = "Stop"
 $project = Join-Path $env:RUNNER_TEMP "km0 studio sample"
 New-Item -ItemType Directory -Force -Path $project | Out-Null
 git -C $project init -q
 if ($LASTEXITCODE -ne 0) { throw "Git initialization failed" }
-$binary = Resolve-Path "apps/studio/src-tauri/target/release/km0-studio.exe"
+$binary = Resolve-Path -LiteralPath $BinaryPath
 $studio = Start-Process -FilePath $binary -WorkingDirectory $project -PassThru
 try {
     $deadline = (Get-Date).AddSeconds(60)

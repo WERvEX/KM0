@@ -56,6 +56,8 @@ jobs:
           cp "target/release/km0$ext" "apps/studio/src-tauri/target/release/km0-studio$ext" docs/STUDIO.md LICENSE studio/
           ./studio/km0"$ext" status
           if [[ "$RUNNER_OS" == Windows ]]; then
+            loader=apps/studio/src-tauri/target/release/WebView2Loader.dll
+            if [[ -f "$loader" ]]; then cp "$loader" studio/; fi
             (cd studio && 7z a ../studio-Windows-x64.zip .)
             python apps/studio/packaging/bundle.py studio/km0-studio.exe nsis
             cp apps/studio/packaging/studio.nsi studio/
@@ -65,6 +67,12 @@ jobs:
             tar czf studio-Linux-x64.tar.gz studio
             sh apps/studio/packaging/debian.sh studio studio-Linux-x64.deb
           fi
+      - name: Verify portable ZIP and per-user NSIS installation
+        env:
+          KM0_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./apps/studio/packaging/installed.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: studio-${{ runner.os }}-x64
