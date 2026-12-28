@@ -1,0 +1,111 @@
+// The production React desktop entry with a deterministic IPC transport. No OS calls.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium } from "@playwright/test";
+
+const browser = await chromium.launch({ executablePath: process.env.KM0_CHROMIUM });
+try {
+  const page = await browser.newPage({ viewport: { width: 1180, height: 800 }, reducedMotion: "reduce" });
+  page.setDefaultTimeout(4000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("http://studio.test/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({
+      body: readFileSync(new URL(`dist${path === "/" ? "/index.html" : path}`, import.meta.url)),
+      contentType: path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html",
+    });
+  });
+  await page.addInitScript(() => {
+    window.isTauri = true;
+    const settings = {
+      project: "/repo",
+      config: {
+        primary: "lead",
+        profiles: { lead: { agent: "codex", enabled: true, model: "fixture", strengths: "" } },
+      },
+      checks: [],
+      runner: false,
+      memory: false,
+    };
+    window.calls = [];
+    window.__TAURI_INTERNALS__ = {
+      transformCallback: () => 1,
+      async invoke(cmd, args) {
+        window.calls.push(cmd);
+        switch (cmd) {
+          case "settings":
+            return settings;
+          case "configure":
+            settings.config = args.config;
+            window.config = args.config;
+            return settings;
+          case "update_info":
+            return ["2.0.0-preview.18", "https://example.org/latest.json", null];
+          case "check_update":
+            return ["2.0.0-preview.19", "fixture notes"];
+          case "download_update":
+          case "install_update":
+            return;
+          case "chat": {
+            window.request = args.request;
+            for (const [task, state] of [
+              [1, "running"],
+              [2, "running"],
+              [2, "done"],
+              [1, "done"],
+            ]) {
+              args.events.onmessage({ phase: "batch", task, state, profile: "lead", reason: "fixture" });
+            }
+            return { answer: "reviewed", changes: [], route: null };
+          }
+          default:
+            throw Error(cmd);
+        }
+      },
+    };
+  });
+  await page.goto("http://studio.test/");
+  const click = (name) => page.getByRole("button", { name, exact: true }).click();
+  await page.locator(".studio-updates summary").click();
+  await click("检查更新");
+  await click("下载更新");
+  await click("安装更新");
+  await click("取消");
+  assert(!(await page.evaluate(() => window.calls)).includes("install_update"));
+  await click("安装更新");
+  await click("确认安装");
+  await page.getByText("已安装，请重新启动 Studio").waitFor();
+  await page.locator(".studio-updates summary").click();
+  await page
+    .getByRole("button", { name: /智能体/ })
+    .first()
+    .click();
+  await page.getByText("导入模型评分快照").click();
+  await page.getByLabel("评分快照 JSON").fill(
+    JSON.stringify({
+      version: 1,
+      source: "test",
+      date: "2024-05-01",
+      scores: [{ agent: "codex", model: "fixture", score: 82 }],
+    }),
+  );
+  await click("填入初始分");
+  assert.equal(await page.getByLabel("初始参考分").inputValue(), "82");
+  await click("保存配置");
+  assert.equal(await page.evaluate(() => window.config.profiles.lead.prior_source), "test · 2024-05-01");
+  await click("修改文件");
+  await page.getByLabel("文件路径").fill("a.py\nb.py");
+  await click("原生编辑");
+  await click("动态分组");
+  await page.getByLabel("消息", { exact: true }).fill("batch");
+  await page.getByLabel("消息", { exact: true }).press("Enter");
+  await page.getByText("reviewed", { exact: true }).waitFor();
+  const req = await page.evaluate(() => window.request);
+  assert(req.batch && req.localBatch && req.native);
+  assert.equal(await page.locator(".dispatch [data-state=done]").count(), 2);
+  assert.deepEqual(errors, []);
+  console.log("Studio desktop IPC smoke passed");
+} finally {
+  await browser.close();
+}

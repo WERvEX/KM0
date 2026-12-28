@@ -54,7 +54,7 @@ impl Gateway {
         format!("{} · 127.0.0.1:{}", self.model, self.port)
     }
     async fn ask(&self, question: &str) -> Result<String, String> {
-        let client = reqwest::Client::builder()
+        let client = super::http_client()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(90))

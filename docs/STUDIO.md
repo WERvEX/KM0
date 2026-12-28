@@ -2,9 +2,25 @@
 
 目标是让 KM0 单独完成对话、任务规划、本机智能体调度、变更检查和验收。安装和启动都不应探测、下载或拉起 Runner 与 TerraceMem。两个扩展应在用户分别启用后才建立连接，禁用任意一个都保留已有项目和会话。
 
-## Windows 与 Linux x64（Preview 17）
+## Windows 与 Linux x64（Preview 18）
 
 使用便携包时请完整解压。两个平台都支持把项目目录作为启动参数传入，优先于环境变量 KM0_PROJECT_DIR，未指定时使用当前工作目录。请打开可信的 Git 项目。Runner 与 TerraceMem 可分别启用，默认不连接。两个包均为未签名开发构建。
+
+### 评分快照
+
+在「智能体 → 导入模型评分快照」粘贴经授权的 JSON，点「填入初始分」后逐项检查，最后保存配置。示例只说明结构，日期和分值均为演示数据。
+
+```json
+{"version":1,"source":"内部编程评测","date":"2025-12-01","scores":[{"agent":"codex","model":"exact-model-id","score":80}]}
+```
+
+只覆盖已启用且工具名、模型 ID 完全一致的配置。分值为 0 到 100 的整数，越高越好。日期按 UTC 检查。重复组合、未来日期和超过 64 KiB 的输入整份拒绝。来源和日期保存在配置及分派依据里，不发给规划模型。手改初始分、工具名或模型 ID 时清除来源。不会自动抓取第三方榜单，也不会把导入值计作项目评价。
+
+### Studio 更新
+
+侧栏底部显示桌面版本和更新状态。开发、便携或未配置发布公钥的构建不请求更新。打包者可在编译时提供独立的 `KM0_STUDIO_UPDATE_URL` 和 `KM0_STUDIO_UPDATE_PUBKEY`，仅用于 Windows NSIS 和 Linux deb 安装包。默认不开启启动检查。用户勾选后在下次启动约 8 秒后检查一次，也可以手动检查。下载和安装分别确认。安装前保存所有窗口的工作，退出其他 Studio 进程。本窗口有任务、待审提案或内存恢复点时禁止安装。Windows 启动安装程序后退出，Linux 可能请求系统授权，成功后需重新打开。
+
+只接受 HTTPS 同源、无凭据、无查询参数和片段、无重定向的 Tauri 更新清单及安装包。清单上限 128 KiB，安装包上限 128 MiB。使用各平台适用的签名原始安装包，公钥和签名按 Tauri 格式编码，签名可信注释必须含匹配的 `version` 字段。服务端应为 Studio 单独管理签名密钥。下载后和安装前均验证签名。清单说明只作展示。预览分支不发布密钥、更新源或正式版本。正式启用前仍需在两套系统测试升级、失败恢复、多窗口和数据保留。
 
 ### 工作区与任务进度
 
@@ -231,16 +247,16 @@ cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml workflow::s
 
 ## 进度估算
 
-Preview 17 的整体重构进度约 89%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
+Preview 18 的整体重构进度约 91%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
 
 | 模块 | 已完成分值 / 权重 | 主要剩余工作 |
 | --- | --- | --- |
 | 独立桌面端和聊天 | 19 / 20 | 历史会话归档和清理 |
-| 本机 CLI 与原生工具 | 17 / 20 | 真实账户兼容性、工具授权事件、更多网关兼容性 |
-| 任务分派与学习 | 18 / 20 | 榜单数据、长任务动态规划 |
+| 本机 CLI 与原生工具 | 18 / 20 | 真实账户兼容性、工具授权事件、更多网关兼容性 |
+| 任务分派与学习 | 19 / 20 | 授权榜单同步、长任务中途重新规划与任务级反馈 |
 | 修改与验收 | 19 / 20 | 混合文件操作、操作系统级隔离 |
 | Runner 与 TerraceMem 可选接入 | 8 / 10 | Runner 自动检查点、TerraceMem 真实服务联调 |
-| 发布与兼容性 | 8 / 10 | Windows 原生实测、升级、签名和长期运行验证 |
+| 发布与兼容性 | 8 / 10 | Windows 原生实测、安装升级、发布签名和长期运行验证 |
 
 ## 试用 Rust CLI
 
@@ -274,7 +290,7 @@ echo '分析当前项目如何分离界面与执行逻辑' | cargo run --locked 
 ## 接口调研与实现顺序
 
 - 在本机 Codex CLI 0.172.0-alpha.2 通过 exec --help 核对参数，通过 app-server generate-json-schema 检查了 ModelList、ThreadStart、ThreadResume、TurnStart、TurnInterrupt 和增量通知。已检验实际初始化及临时只读会话创建。模型输出、续接和中断通过协议测试进程验证，未使用真实账户发出模型请求。当前不接受 App Server 请求的工具授权。
-- Claude Code 的创建与续接用模拟 CLI 验证了命令行参数和 JSON 结果，尚未连接真实账号。自动问答中的同类反馈和双专家复核也已用模拟进程在 Linux 原生界面验证。
+- Claude Code 2.1.358 创建与续接使用真实 CLI 和本地 Messages 模拟响应验证。运行 python3 apps/studio/claude-smoke.py 可复查。真实 Codex CLI 0.172.0-alpha.2 的委派与复核可在 cargo build --locked 后运行 python3 apps/studio/codex-smoke.py 复查。两者均未连接真实模型账号。自动问答中的同类反馈和双专家复核也已用模拟进程在 Linux 原生界面验证。
 - Tauri 2 的 settings、configure、chat、stop、critique 和 decide 命令通过本机 IPC 调用 Rust 核心。桌面端和命令行共用 crates/km0。浏览器原型不开放可执行系统命令的 HTTP 端点。会话映射测试可在安装桌面依赖、执行 pnpm studio:build 后运行 `cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml`。
 - 内置调度只需主配置和本机适配器。Runner 已支持可选的并行调度和手动跨重启恢复。TerraceMem 支持手动检索和经确认的写入。项目会话与用户配置由 KM0 保管。扩展失联时提示用户，禁止悄悄重试已经提交的写任务。
 - 外部评测只给已启用组合提供冷启动参考。ModelDial 等来源需先确认可用接口、授权、快照时间和模型版本。本地反馈按模型、Harness 版本和任务类别区分，不能以一次模拟验收作为真实训练样本。

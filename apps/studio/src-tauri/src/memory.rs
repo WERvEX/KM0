@@ -150,7 +150,7 @@ impl Connection {
         payload["tenant_id"] = json!(self.tenant_id);
         payload["user_id"] = json!(self.user_id);
         payload["namespace"] = json!(self.namespace);
-        let client = reqwest::Client::builder()
+        let client = super::http_client()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(seconds))

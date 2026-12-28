@@ -958,7 +958,7 @@ fieldset {
 }
 .pulse-art g {
   transform-origin: center;
-  animation: wave 5.2s ease-in-out alternate infinite;
+  animation: wave 5.2s ease-in-out alternate 2 forwards;
 }
 .pulse-art g:nth-of-type(2) {
   animation-delay: -4s;
@@ -1254,7 +1254,7 @@ fieldset {
   margin-top: 10px;
 }
 
-.native:has(dialog[open]) .pulse-art g {
+.native:has(dialog[open], .composer:focus-within, .file-entry) .pulse-art g {
   animation-play-state: paused;
 }
 .native .file-entry {
@@ -1314,4 +1314,62 @@ fieldset {
   background: #edf2ff;
   padding: 8px;
   border-radius: 8px;
+}
+
+.native aside[hidden] {
+  display: none;
+}
+.studio-updates {
+  font-size: 12px;
+  color: #c4d4f7;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  max-height: 40vh;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.native aside .studio-updates summary {
+  cursor: pointer;
+}
+.native aside .studio-updates button {
+  color: white;
+  background: #30446d;
+  margin-top: 6px;
+}
+.native aside .studio-updates label {
+  display: block;
+}
+.dispatch {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  color: #435473;
+  font-size: 12px;
+}
+.native .dispatch span {
+  border-radius: 8px;
+  background: #ddf6f0;
+  color: #096956;
+  padding: 4px 8px;
+}
+.dispatch [data-state="running"] {
+  background: linear-gradient(105deg, #e3e9ff 25%, #c9f0ff 50%, #e3e9ff 75%);
+  background-size: 200% 100%;
+  color: #2344a6;
+}
+.dispatch [data-state="failed"] {
+  background: #ffe4e8;
+  color: #9e2247;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dispatch [data-state="running"] {
+    animation: sweep 2.5s infinite linear;
+  }
+}
+.native dialog fieldset details textarea[aria-label] {
+  width: 100%;
+  min-height: 90px;
+  font: 13px monospace;
 }

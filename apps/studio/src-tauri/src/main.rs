@@ -6,6 +6,7 @@ mod fallback;
 mod memory;
 mod sessions;
 mod startup;
+mod updates;
 #[cfg(all(test, target_os = "linux"))]
 mod workflow;
 use km0::edit::Operation;
@@ -766,6 +767,8 @@ fn main() {
         return;
     };
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Cache::default())
         .setup(move |app| {
             let external = env::var_os("KM0_PROFILES");
             let file = external
@@ -809,6 +812,10 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             startup::open_project,
+            updates::update_info,
+            updates::check_update,
+            updates::download_update,
+            updates::install_update,
             doctor,
             memory::recall,
             memory::commit_memory,
@@ -831,4 +838,14 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("KM0 Studio startup failed");
+}
+
+// The updater enables reqwest's rustls-no-provider feature for every client,
+// including the local gateways. Use the same provider as Tauri before building any.
+fn http_client() -> reqwest::ClientBuilder {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        #[allow(deprecated)] // tauri-plugin-updater 2.14 selects ring.
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+    reqwest::Client::builder()
 }

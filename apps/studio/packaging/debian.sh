@@ -9,7 +9,7 @@ trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/DEBIAN"
 cat >"$root/DEBIAN/control" <<'CONTROL'
 Package: km0-studio
-Version: 2.0.0~preview17
+Version: 2.0.0~preview18
 Architecture: amd64
 Maintainer: KM0 Studio contributors <noreply@users.noreply.github.com>
 Section: devel
@@ -20,6 +20,7 @@ CONTROL
 for bin in km0 km0-studio; do
   install -Dm755 "$src/$bin" "$root/usr/bin/$bin"
 done
+python3 apps/studio/packaging/bundle.py "$root/usr/bin/km0-studio" deb
 for file in STUDIO.md LICENSE; do
   install -Dm644 "$src/$file" "$root/usr/share/doc/km0-studio/$file"
 done

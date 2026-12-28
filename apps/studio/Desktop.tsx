@@ -25,6 +25,7 @@ import { FilePicker } from "./FilePicker";
 import { Mark } from "./Mark";
 import { Profiles, type Settings } from "./Profiles";
 import { Elapsed, Pulse } from "./Pulse";
+import { Updates } from "./Updates";
 
 const batchStates = { reused: "沿用已完成结果", done: "已完成", running: "执行中", failed: "未完成" };
 type Stage = {
@@ -239,7 +240,8 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   const chat = threads.find((t) => t.id === current);
   const activeChat = running ? threads.find((c) => c.turns.some((t) => t.id === running)) : undefined;
   const task = activeChat?.turns.find((t) => t.id === running);
-  const phase = task?.steps.at(-1);
+  const workers = task?.steps.filter((s) => s.state === "running") ?? [];
+  const phase = workers.at(-1) ?? task?.steps.at(-1);
   const visible = filter.trim()
     ? threads.filter((c) =>
         c.turns.some((t) =>
@@ -666,67 +668,64 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   }
   return (
     <div className="layout native">
-      {wide && (
-        <>
-          <button type="button" aria-label="收起菜单" className="shade" onClick={() => toggle(false)} />
-          <aside>
-            <div className="brand">
-              <Mark />
-              KM0 <small>Studio</small>
-            </div>
-            <button type="button" className="new" onClick={() => navigate("")}>
-              <SquarePen />
-              新建对话
+      {wide && <button type="button" aria-label="收起菜单" className="shade" onClick={() => toggle(false)} />}
+      <aside hidden={!wide}>
+        <div className="brand">
+          <Mark />
+          KM0 <small>Studio</small>
+        </div>
+        <button type="button" className="new" onClick={() => navigate("")}>
+          <SquarePen />
+          新建对话
+        </button>
+        <button type="button" onClick={() => edit(true)}>
+          <Boxes />
+          智能体 <b className="count">{profiles.length}</b>
+        </button>
+        <div className="section workspace-title">
+          当前项目
+          <button
+            type="button"
+            title="在新窗口打开其他项目"
+            onClick={() => invoke("open_project").catch((error) => warn(String(error)))}
+          >
+            打开项目
+          </button>
+        </div>
+        <div className="project" title={settings.project}>
+          <Folder />
+          {project}
+        </div>
+        <label className="filter">
+          <Search />
+          <input
+            type="search"
+            aria-label="搜索对话"
+            placeholder="搜索对话与文件"
+            value={filter}
+            onChange={(e) => filterBy(e.target.value)}
+          />
+        </label>
+        <nav>
+          {!visible.length && <small>{filter ? "没有匹配的对话" : "还没有对话"}</small>}
+          {visible.map((c) => (
+            <button type="button" key={c.id} className={chat === c ? "chosen" : ""} onClick={() => navigate(c.id)}>
+              <MessageSquare />
+              <span>{c.turns[0]?.text}</span>
+              {c.turns.some((t) => t.parked) && <Folder aria-label="已暂存" />}
+              {c.turns.some((t) => t.id === preview?.id) && <FilePenLine aria-label="待审提案" />}
+              {c.turns.some((t) => t.id === running) && <CircleDashed className="spin" />}
             </button>
-            <button type="button" onClick={() => edit(true)}>
-              <Boxes />
-              智能体 <b className="count">{profiles.length}</b>
-            </button>
-            <div className="section workspace-title">
-              当前项目
-              <button
-                type="button"
-                title="在新窗口打开其他项目"
-                onClick={() => invoke("open_project").catch((error) => warn(String(error)))}
-              >
-                打开项目
-              </button>
-            </div>
-            <div className="project" title={settings.project}>
-              <Folder />
-              {project}
-            </div>
-            <label className="filter">
-              <Search />
-              <input
-                type="search"
-                aria-label="搜索对话"
-                placeholder="搜索对话与文件"
-                value={filter}
-                onChange={(e) => filterBy(e.target.value)}
-              />
-            </label>
-            <nav>
-              {!visible.length && <small>{filter ? "没有匹配的对话" : "还没有对话"}</small>}
-              {visible.map((c) => (
-                <button type="button" key={c.id} className={chat === c ? "chosen" : ""} onClick={() => navigate(c.id)}>
-                  <MessageSquare />
-                  <span>{c.turns[0]?.text}</span>
-                  {c.turns.some((t) => t.parked) && <Folder aria-label="已暂存" />}
-                  {c.turns.some((t) => t.id === preview?.id) && <FilePenLine aria-label="待审提案" />}
-                  {c.turns.some((t) => t.id === running) && <CircleDashed className="spin" />}
-                </button>
-              ))}
-            </nav>
-            <div className="bottom">
-              <ShieldCheck />{" "}
-              {settings.runner || settings.memory
-                ? [settings.runner && "Runner", settings.memory && "TerraceMem"].filter(Boolean).join(" · ")
-                : "独立模式"}
-            </div>
-          </aside>
-        </>
-      )}
+          ))}
+        </nav>
+        <Updates />
+        <div className="bottom">
+          <ShieldCheck />{" "}
+          {settings.runner || settings.memory
+            ? [settings.runner && "Runner", settings.memory && "TerraceMem"].filter(Boolean).join(" · ")
+            : "独立模式"}
+        </div>
+      </aside>
       <main className={!chat ? "welcome" : ""}>
         <header>
           <button type="button" aria-label="侧边栏" onClick={() => toggle(!wide)}>
@@ -802,6 +801,18 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                 <div className="answer">
                   {t.steps.length > 0 && (
                     <div className="timeline">
+                      {t.batch && (
+                        <div className="dispatch" role="status">
+                          <strong>{t.localBatch ? "本机动态分组" : "Runner"}</strong>
+                          {t.steps
+                            .filter((s) => s.task)
+                            .map((s) => (
+                              <span key={s.task} data-state={s.state} title={s.profile}>
+                                {s.task} · {s.state && batchStates[s.state]}
+                              </span>
+                            ))}
+                        </div>
+                      )}
                       {t.steps.map((s, i) => (
                         <div
                           key={`${s.phase}-${s.task ?? ""}-${s.profile}-${s.reason ?? ""}`}
@@ -1192,7 +1203,15 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                             : "准备中"}
               </b>
               <span>
-                {activeChat !== chat ? task.text : remote ? settings.fallback : task.answer ? "" : phase?.profile}
+                {activeChat !== chat
+                  ? task.text
+                  : remote
+                    ? settings.fallback
+                    : task.answer
+                      ? ""
+                      : workers.length
+                        ? workers.map((w) => `#${w.task} ${w.profile}`).join(" · ")
+                        : phase?.profile}
               </span>
               <Elapsed key={running} />
               <ArrowUpRight />
