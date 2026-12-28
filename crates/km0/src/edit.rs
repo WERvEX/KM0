@@ -440,6 +440,7 @@ impl Proposal {
 fn batch_preflight_and_recovery() {
     let dir = std::env::temp_dir().join(format!("km0-batch-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
+    let dir = dir.canonicalize().unwrap();
     let names = ["one.txt".to_owned(), "two.txt".to_owned()];
     for path in &names {
         fs::write(dir.join(path), "old\n").unwrap()

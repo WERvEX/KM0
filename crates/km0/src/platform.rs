@@ -140,7 +140,7 @@ mod tests {
         fs::write(&entry, "").unwrap();
         let codex = resolve("codex", &dirs).unwrap();
         assert_eq!(codex.get_program(), root.join("node.exe"));
-        assert_eq!(codex.get_args().next(), Some(entry.as_os_str()));
+        assert_eq!(codex.get_args().next().map(PathBuf::from), Some(entry));
         fs::write(root.join("codex.exe"), "").unwrap();
         assert_eq!(
             resolve("codex", &dirs).unwrap().get_program(),
