@@ -504,7 +504,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       stop(false);
     }
   }
-  async function send(retry?: Turn) {
+  async function send(retry?: Turn, replan = false) {
     const text = retry?.text ?? (deleting && !draft.trim() ? `预览删除 ${path?.trim()}` : draft.trim());
     if (!retry && sendingFile && operation !== "edit" && path?.trim().includes("\n")) {
       warn("新增和删除每次只允许指定一个文件");
@@ -601,12 +601,13 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         batch: grouped,
         localBatch: turn.localBatch,
         resume: !!retry,
+        replan,
         editPath: turn.path ?? null,
         operation: turn.operation,
         native: grouped || (sendingFile && native),
         team: canTeam && team,
         votes:
-          local || (sendingFile && !native) || selected
+          local || (!retry && ((sendingFile && !native) || selected))
             ? []
             : threads
                 .flatMap((c) => c.turns)
@@ -1145,6 +1146,21 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                         <button type="button" disabled={!!running || !!preview || deciding} onClick={() => send(t)}>
                           继续未完成任务
                         </button>
+                      )}
+                      {(t.localBatch || settings.runner) && (t.id === resumeId || t.saved) && (
+                        <details>
+                          <summary>调整未完成任务</summary>
+                          <p>
+                            额外调用一次主模型，发送需求、分工、路径和已完成摘要。可更换已启用的执行配置和补充依赖，保留已完成结果与文件范围。若需跨重启保留新计划，失败后请更新恢复点。
+                          </p>
+                          <button
+                            type="button"
+                            disabled={!!running || !!preview || deciding}
+                            onClick={() => send(t, true)}
+                          >
+                            重新分派并继续
+                          </button>
+                        </details>
                       )}
                       <button
                         type="button"

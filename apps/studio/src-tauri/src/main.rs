@@ -155,6 +155,8 @@ struct Request {
     batch: bool,
     #[serde(default)]
     local_batch: bool,
+    #[serde(default)]
+    replan: bool,
     resume: bool,
     native: bool,
     votes: Vec<routing::Vote>,
@@ -289,7 +291,15 @@ impl Request {
                         flag,
                     )?
                 };
-                let result = batch.execute(script, config, flag, progress);
+                let result = (|| {
+                    if self.replan {
+                        progress(Stage::Planning {
+                            profile: id.clone(),
+                        });
+                        batch.replan(config, &self.votes, flag)?;
+                    }
+                    batch.execute(script, config, flag, progress)
+                })();
                 *checkpoint.lock().unwrap() = Some((self.id.clone(), batch));
                 result?
             } else if self.native {
@@ -519,6 +529,9 @@ async fn chat(
     request: Request,
     events: Channel<Stage>,
 ) -> Result<Reply, String> {
+    if request.replan && !(request.resume && request.batch && request.edit_path.is_some()) {
+        return Err("只能重新分派分组任务的未完成部分".into());
+    }
     if request.edit_path.is_none() && request.operation != Operation::Edit {
         return Err("缺少文件路径".into());
     }

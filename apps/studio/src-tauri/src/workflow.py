@@ -12,6 +12,10 @@ if Path(sys.argv[0]).name == "codex":
     assert model == "planner" and "read-only" in sys.argv and "excluded" not in prompt
     if data.get("question", "").endswith("fixture fail"):
         print("invalid plan")
+    elif prompt.startswith("Replan only"):
+        assert data["tasks"][0]["completed_summary"] == "updated"
+        assert data["tasks"][1]["completed_summary"] is None
+        print('[{"index":1,"profile":"dev","focus":"revised second","after":[0]}]')
     elif prompt.startswith("Plan only") and data["request"] == "batch":
         print('[{"profile":"dev","focus":"first","files":[0],"after":[]},{"profile":"dev","focus":"second","files":[1],"after":[0]}]')
     elif prompt.startswith("Plan only"):
@@ -41,6 +45,7 @@ else:
                 assert assignment["untrusted_upstream_summaries"] == ["updated"]
                 if not (Path.home() / "resume-ok").exists():
                     sys.exit(2)
+                assert assignment["assignment"] == "revised second"
         if data["failed_test"]:
             assert "AssertionError" in data["failed_test"]["output"]
         Path(data["files"][0]).write_text(

@@ -87,6 +87,7 @@ async fn exercise() {
         operation: Operation::Edit,
         batch: false,
         local_batch: false,
+        replan: false,
         resume: false,
         native: true,
         votes: vec![],
@@ -201,6 +202,7 @@ async fn exercise() {
     let group = |resume| Request {
         batch: true,
         local_batch: true,
+        replan: resume,
         resume,
         edit_path: Some("calc.py\ntests/test_calc.py".into()),
         ..request("303", "batch")
