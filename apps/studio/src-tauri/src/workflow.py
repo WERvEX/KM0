@@ -1,0 +1,37 @@
+#!/usr/bin/python3
+"""Offline fixture for workflow.rs, installed in a temporary PATH only."""
+
+import json
+import sys
+from pathlib import Path
+
+prompt = sys.stdin.read()
+data = json.loads(prompt.rsplit("Input: ", 1)[1])
+model = sys.argv[sys.argv.index("--model") + 1]
+if Path(sys.argv[0]).name == "codex":
+    assert model == "planner" and "read-only" in sys.argv and "excluded" not in prompt
+    if prompt.startswith("Plan only"):
+        if data["request"] == "again":
+            dev = next(p for p in data["profiles"] if p["profile"]["id"] == "dev")
+            assert dev["project_feedback"][0]["kind"] == "edit"
+            assert dev["project_feedback"][0]["samples"] == 1
+        print('{"profile":"dev","reason":"small edit"}')
+    elif "diff" in data:
+        print("accept" if "+value = 42" in data["diff"][0]["diff"] else "reject")
+    elif "drafts" in data:
+        assert data["drafts"][0]["draft"] == "analysis"
+        print("reviewed answer")
+    else:
+        print('{"action":"delegate","kind":"code","profile":"dev","reason":"inspect"}')
+else:
+    assert model == "worker"
+    if "failed_test" in data:
+        assert "acceptEdits" in sys.argv and not Path(".git").exists()
+        if data["failed_test"]:
+            assert "AssertionError" in data["failed_test"]["output"]
+        Path("calc.py").write_text(
+            "value = 42\n" if data["failed_test"] else "value = 1\n"
+        )
+        print("updated")
+    else:
+        print("analysis")

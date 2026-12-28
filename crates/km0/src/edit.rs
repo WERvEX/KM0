@@ -253,7 +253,25 @@ struct StagedWrite<'a> {
     next: Staged,
     prior: Staged,
 }
+/// One in-memory reverse write. Never reset the Git index or untracked files.
+pub struct Undo(Proposal);
+impl Undo {
+    pub fn restore(self) -> Result<String> {
+        self.0.apply()
+    }
+}
 impl Proposal {
+    pub fn apply_with_undo(mut self) -> Result<(String, Undo)> {
+        let result = self.commit(|src, dst| fs::rename(src, dst))?;
+        for (file, content) in self.target.files.iter_mut().zip(&mut self.replacements) {
+            if let Some(next) = content {
+                std::mem::swap(&mut file.original, next);
+            }
+        }
+        self.changes.clear();
+        self.summary.clear();
+        Ok((result, Undo(self)))
+    }
     fn verify(&self, index: usize) -> Result<()> {
         let file = &self.target.files[index];
         if read(&self.target.project, &file.name)? != file.original {
@@ -396,8 +414,16 @@ fn batch_preflight_and_recovery() {
     );
     assert_eq!(fs::read_to_string(&first).unwrap(), "old\n");
     assert_eq!(fs::read_to_string(&second).unwrap(), "external");
-    proposal.apply().unwrap();
+    let (_, undo) = proposal.apply_with_undo().unwrap();
+    undo.restore().unwrap();
+    assert_eq!(fs::read_to_string(&first).unwrap(), "old\n");
+    assert_eq!(fs::read_to_string(&second).unwrap(), "external");
+    let (_, undo) = open().propose(&data(1)).unwrap().apply_with_undo().unwrap();
     assert_eq!(fs::read_to_string(&first).unwrap(), "one\n");
     assert_eq!(fs::read_to_string(&second).unwrap(), "two\n");
+    fs::write(&second, "later change").unwrap();
+    assert!(undo.restore().is_err());
+    assert_eq!(fs::read_to_string(&first).unwrap(), "one\n");
+    assert_eq!(fs::read_to_string(&second).unwrap(), "later change");
     fs::remove_dir_all(dir).unwrap()
 }

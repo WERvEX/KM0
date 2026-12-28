@@ -4,6 +4,8 @@ mod checkpoints;
 mod memory;
 mod sessions;
 mod startup;
+#[cfg(all(test, target_os = "linux"))]
+mod workflow;
 use km0::{Config, Stage, invoke, routing};
 use serde::Serialize;
 use std::{
@@ -17,6 +19,7 @@ use std::{
 use tauri::{Manager, State, ipc::Channel};
 
 struct Pending {
+    route: Option<routing::Route>,
     batch: bool,
     native: bool,
     verdict: Option<String>,
@@ -30,6 +33,7 @@ struct Pending {
 }
 type Checkpoint = Arc<Mutex<Option<(String, km0::edit::batch::Batch)>>>;
 struct Desktop {
+    undo: Mutex<Option<(String, km0::edit::Undo)>>,
     memory: Option<Result<memory::Connection, String>>,
     checkpoint: Checkpoint,
     runner: Option<PathBuf>,
@@ -187,6 +191,7 @@ impl Request {
                     .unwrap_or_else(|| config.primary.clone())
             };
             let profile = config.get(&id)?;
+            let mut route = None;
             let proposal = if self.batch {
                 if !auto {
                     return Err("Runner 仅支持自动分派的原生编辑".into());
@@ -230,7 +235,25 @@ impl Request {
                 *checkpoint.lock().unwrap() = Some((self.id.clone(), batch));
                 result?
             } else if self.native {
-                target.native(&self.question, &id, profile, flag, progress)?
+                let start = std::time::Instant::now();
+                let draft = target.native(&self.question, &id, profile, flag, progress);
+                if auto {
+                    let record = routing::edit_route(
+                        config,
+                        &self.votes,
+                        &id,
+                        start.elapsed().as_millis() as u64,
+                        draft.is_err(),
+                    )?;
+                    if draft.is_err() {
+                        progress(Stage::AttemptFailed {
+                            route: Box::new(record),
+                        });
+                    } else {
+                        route = Some(record);
+                    }
+                }
+                draft?
             } else {
                 let prompt = target.prompt(&self.question)?;
                 progress(Stage::Proposal {
@@ -254,6 +277,7 @@ impl Request {
                 None
             };
             return Ok(Outcome::Review(Pending {
+                route,
                 batch: self.batch,
                 native: self.native,
                 verdict,
@@ -346,16 +370,40 @@ async fn decide(
                 report: None,
             });
         }
-        *active = Some((id, cancel.clone()));
+        *active = Some((id.clone(), cancel.clone()));
         proposal
     };
     let project = desktop.project.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let decision = proposal.apply().map_err(|e| e.to_string())?;
+        let (decision, undo) = proposal.apply_with_undo().map_err(|e| e.to_string())?;
         let report = check.map(|c| km0::verify::run(&project, c, &cancel));
-        Ok(Decision { decision, report })
+        Ok::<_, String>((Decision { decision, report }, undo))
     })
     .await;
+    let mut active = desktop.active.lock().unwrap();
+    *active = None;
+    let (decision, undo) = result.map_err(|e| e.to_string())??;
+    *desktop.undo.lock().unwrap() = Some((id, undo));
+    Ok(decision)
+}
+
+#[tauri::command]
+async fn undo_write(desktop: State<'_, Desktop>, id: String) -> Result<String, String> {
+    let undo = {
+        let mut active = desktop.active.lock().unwrap();
+        if active.is_some() || desktop.proposal.lock().unwrap().is_some() {
+            return Err("请先结束任务或处理提案".into());
+        }
+        let mut slot = desktop.undo.lock().unwrap();
+        if slot.as_ref().is_none_or(|(key, _)| key != &id) {
+            return Err("此写入已无法撤销".into());
+        }
+        *active = Some((id, Default::default()));
+        slot.take().unwrap().1
+    };
+    let result =
+        tauri::async_runtime::spawn_blocking(move || undo.restore().map_err(|e| e.to_string()))
+            .await;
     *desktop.active.lock().unwrap() = None;
     result.map_err(|e| e.to_string())?
 }
@@ -434,6 +482,9 @@ async fn chat(
         if active.is_some() {
             return Err("已有任务正在运行".into());
         }
+        if request.edit_path.is_some() && desktop.proposal.lock().unwrap().is_some() {
+            return Err("请先处理待审提案".into());
+        }
         let config = desktop.settings()?.config.ok_or("请先配置智能体")?;
         *active = Some((request.id.clone(), cancel.clone()));
         config
@@ -474,7 +525,7 @@ async fn chat(
             let reply = Reply {
                 author: Some(pending.author.clone()),
                 verdict: pending.verdict.take(),
-                route: None,
+                route: pending.route.clone(),
                 answer: proposal.summary.clone(),
                 changes: proposal.changes.clone(),
             };
@@ -529,7 +580,13 @@ async fn trial(
             if p.model() != item.model || p.codex_model().is_some() != item.codex {
                 return Err("原智能体配置已变化，请重新生成提案".into());
             }
-            Some(p.clone())
+            let lead = item
+                .route
+                .as_ref()
+                .map(|r| r.original_lead(&config).cloned())
+                .transpose()
+                .map_err(|e| e.to_string())?;
+            Some((p.clone(), lead))
         } else {
             None
         };
@@ -547,12 +604,19 @@ async fn trial(
         let report = proposal.trial(check, &flag)?;
         let revision = profile
             .filter(|_| report.failed() && !flag.load(Ordering::Acquire))
-            .map(|p| {
-                if native {
+            .map(|(p, lead)| {
+                let revised = if native {
                     proposal.revise_native(&request, &report, &p, &flag)
                 } else {
                     proposal.revise(&request, &report, |prompt| invoke(&p, prompt, &root, &flag))
-                }
+                }?;
+                let verdict = lead.map(|leader| {
+                    match invoke(&leader, &review_prompt(&request, &revised), &root, &flag) {
+                        Ok(text) => format!("主模型复核 · 返工版\n{text}"),
+                        Err(e) => format!("返工版复核未完成，请手动检查：{e}"),
+                    }
+                });
+                Ok::<_, Box<dyn std::error::Error + Send + Sync>>((revised, verdict))
             });
         Ok((report, revision))
     })
@@ -571,7 +635,7 @@ async fn trial(
         trial.note = "已停止，保留当前提案".into();
     } else if let Some(next) = replacement {
         match next {
-            Ok(proposal) => {
+            Ok((proposal, verdict)) => {
                 let mut pending = desktop.proposal.lock().unwrap();
                 let item = pending
                     .as_mut()
@@ -579,7 +643,7 @@ async fn trial(
                     .ok_or("提案已变化")?;
                 trial.revised = Some(Reply {
                     author: Some(item.author.clone()),
-                    verdict: None,
+                    verdict,
                     answer: proposal.summary.clone(),
                     changes: proposal.changes.clone(),
                     route: None,
@@ -623,6 +687,7 @@ fn main() {
                 .unwrap_or(app.path().app_config_dir()?.join("profiles.json"));
 
             app.manage(Desktop {
+                undo: Default::default(),
                 memory: memory::load(&project),
                 checkpoint: Default::default(),
                 runner: env::var_os("KM0_RUNNER")
@@ -663,6 +728,7 @@ fn main() {
             chat,
             stop,
             decide,
+            undo_write,
             critique,
             resumable,
             checkpoints::checkpoint_file,

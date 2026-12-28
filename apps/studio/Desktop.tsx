@@ -51,7 +51,7 @@ const actions = {
   delegated: "委派处理",
   reviewing: "主模型复核",
 };
-const kinds = { code: "编程", debug: "排错", design: "设计", review: "审查", general: "通用" };
+const kinds = { edit: "原生编辑", code: "编程", debug: "排错", design: "设计", review: "审查", general: "通用" };
 type Identity = { id: string; agent: string; model: string };
 type Evidence = {
   profile: Identity;
@@ -192,6 +192,8 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   const suggestion = useRef(0);
   const [check, selectCheck] = useState("");
   const [lastLog, log] = useState<{ id: string; tail: string }>();
+  const [undoId, setUndoId] = useState("");
+  const [confirmUndo, askUndo] = useState("");
   const [deciding, decide] = useState(false);
   const [live, stream] = useState("");
   const [draft, write] = useState("");
@@ -230,6 +232,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     suggestion.current++;
     search(false);
     allowTeam(false);
+    askUndo("");
     open(id);
     pick(preferred(threads.find((t) => t.id === id)));
     setRunner(false);
@@ -301,7 +304,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     try {
       const { report, revised, note } = await invoke<{
         report: Report;
-        revised: { answer: string; changes: Change[] } | null;
+        revised: { answer: string; changes: Change[]; verdict: string | null } | null;
         note: string;
       }>("trial", { id, revision: preview.revision, check, repair });
       setTrial({
@@ -310,7 +313,11 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       });
       if (revised) {
         review({ ...preview, revision: preview.revision + 1, changes: revised.changes });
-        update(id, (t) => ({ ...t, answer: revised.answer || "请检查返工差异", critique: undefined }));
+        update(id, (t) => ({
+          ...t,
+          answer: revised.answer || "请检查返工差异",
+          critique: revised.verdict ?? undefined,
+        }));
       }
     } catch (e) {
       setTrial({ message: String(e) });
@@ -334,6 +341,10 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         revision: preview.revision,
         check: apply && check ? check : null,
       });
+      if (apply) {
+        setUndoId(t.id);
+        askUndo("");
+      }
       const report = result.report;
       const decision =
         result.decision +
@@ -352,6 +363,20 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       decide(false);
       run("");
       stop(false);
+    }
+  }
+  async function undoWrite(id: string) {
+    if (running || deciding || preview || id !== undoId || confirmUndo !== id) return;
+    decide(true);
+    try {
+      const result = await invoke<string>("undo_write", { id });
+      update(id, (t) => ({ ...t, decision: `${t.decision}\n已撤销文件写入 · ${result}` }));
+    } catch (e) {
+      warn(`撤销失败，请检查工作区 · ${String(e)}`);
+    } finally {
+      askUndo("");
+      setUndoId("");
+      decide(false);
     }
   }
   async function checkpointFile(id: string, save: boolean) {
@@ -715,6 +740,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                                           onChange={(e) => setRepair(e.target.checked)}
                                         />
                                         副本测试失败时，将差异与末尾 8 KiB 日志发给原智能体返工一次
+                                        {t.route?.kind === "edit" && "，再由主模型复核新版差异"}
                                       </label>
                                     )}
                                   </>
@@ -752,6 +778,33 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                         ) : (
                           <div className="patch">
                             <p className="verdict">{t.decision ?? "提案已过期，请重新生成"}</p>
+                            {undoId === t.id && (
+                              <div className="actions">
+                                {confirmUndo === t.id ? (
+                                  <>
+                                    <small>恢复写入前的文件内容，不撤销测试副作用。文件变化时会停止。</small>
+                                    <button
+                                      type="button"
+                                      disabled={!!running || deciding || !!preview}
+                                      onClick={() => undoWrite(t.id)}
+                                    >
+                                      确认恢复
+                                    </button>
+                                    <button type="button" onClick={() => askUndo("")}>
+                                      取消
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={!!running || deciding || !!preview}
+                                    onClick={() => askUndo(t.id)}
+                                  >
+                                    撤销本次写入
+                                  </button>
+                                )}
+                              </div>
+                            )}
                             {lastLog?.id === t.id && (
                               <details>
                                 <summary>
@@ -763,12 +816,13 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                             )}
                           </div>
                         )
-                      ) : (
+                      ) : null}
+                      {(!t.path || (t.route?.kind === "edit" && t.decision && !t.error)) &&
                         t.text !== "/status" &&
                         (t.accepted !== undefined ? (
                           <p className="result">
                             {t.accepted ? <ShieldCheck /> : <X />}
-                            {t.accepted ? "已验收" : "需要修改"}
+                            {t.path ? (t.accepted ? "提案有帮助" : "提案需改进") : t.accepted ? "已验收" : "需要修改"}
                             {t.route?.workers.length === 1 && <small>已计入本项目调度</small>}
                             <button
                               type="button"
@@ -785,21 +839,21 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                               onClick={() => update(t.id, (r) => ({ ...r, accepted: true, ratedAt: Date.now() }))}
                             >
                               <Check />
-                              验收通过
+                              {t.path ? "提案有帮助" : "验收通过"}
                             </button>
                             <button
                               type="button"
                               onClick={() => {
                                 update(t.id, (r) => ({ ...r, accepted: false, ratedAt: Date.now() }));
+                                if (t.path) return;
                                 write(`请重新检查：${t.text}`);
                                 input.current?.focus();
                               }}
                             >
-                              需要修改
+                              {t.path ? "提案需改进" : "需要修改"}
                             </button>
                           </div>
-                        ))
-                      )}
+                        ))}
                     </>
                   )}
                   {t.saved && (
