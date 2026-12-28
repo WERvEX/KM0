@@ -1307,3 +1307,11 @@ fieldset {
     margin-bottom: 0;
   }
 }
+.native .remove-file.primary {
+  background: #b83144;
+}
+.native .composer .file-entry select {
+  background: #edf2ff;
+  padding: 8px;
+  border-radius: 8px;
+}

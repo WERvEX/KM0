@@ -84,6 +84,7 @@ async fn exercise() {
         ["calc.py", "tests/test_calc.py"]
     );
     let request = |id: &str, question: &str| Request {
+        operation: Operation::Edit,
         batch: false,
         resume: false,
         native: true,
@@ -152,7 +153,15 @@ async fn exercise() {
     assert!(drafts::shelve(state(), "101".into(), 1).is_err());
     drafts::shelve(state(), "101".into(), 0).unwrap();
     assert!(state().proposal.lock().unwrap().is_none());
-    let reopen = || drafts::restore_draft(state(), "101".into(), "fix".into(), "calc.py".into());
+    let reopen = || {
+        drafts::restore_draft(
+            state(),
+            "101".into(),
+            "fix".into(),
+            "calc.py".into(),
+            Operation::Edit,
+        )
+    };
     fs::write(&path, "value = 3\n").unwrap();
     assert!(reopen().await.is_err());
     assert_eq!(fs::read_to_string(&path).unwrap(), "value = 3\n");
@@ -163,11 +172,15 @@ async fn exercise() {
     let failed = trial(state(), "101".into(), 0, test, true).await.unwrap();
     assert!(failed.report.failed());
     assert!(failed.revised.unwrap().verdict.unwrap().contains("accept"));
-    assert!(decide(state(), "101".into(), true, 0, None).await.is_err());
+    assert!(
+        decide(state(), "101".into(), true, Operation::Edit, 0, None)
+            .await
+            .is_err()
+    );
     let passed = trial(state(), "101".into(), 1, test, false).await.unwrap();
     assert!(passed.report.status.contains("检测到通过"));
     assert_eq!(fs::read_to_string(&path).unwrap(), "value = 0\n");
-    let written = decide(state(), "101".into(), true, 1, Some(test))
+    let written = decide(state(), "101".into(), true, Operation::Edit, 1, Some(test))
         .await
         .unwrap();
     assert!(written.report.unwrap().status.contains("检测到通过"));
@@ -180,6 +193,61 @@ async fn exercise() {
         serde_json::from_value(json!([{"route":draft.route.unwrap(),"accepted":true}])).unwrap();
     let rerouted = chat(state(), next, channel()).await.unwrap();
     assert_eq!(serde_json::to_value(rerouted.route).unwrap()["samples"], 1);
-    decide(state(), "b".into(), false, 0, None).await.unwrap();
+    decide(state(), "b".into(), false, Operation::Edit, 0, None)
+        .await
+        .unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), "value = 0\n");
+    let mut new = request("201", "add helper");
+    new.operation = Operation::Create;
+    new.edit_path = Some("helper.py".into());
+    let reply = chat(state(), new, channel()).await.unwrap();
+    assert_eq!(reply.changes[0].operation, Operation::Create);
+    let helper = path.with_file_name("helper.py");
+    assert!(!helper.exists());
+    decide(state(), "201".into(), true, Operation::Create, 0, None)
+        .await
+        .unwrap();
+    assert!(helper.exists());
+    undo_write(state(), "201".into()).await.unwrap();
+    assert!(!helper.exists());
+    assert!(
+        Command::new("git")
+            .args([
+                "-c",
+                "user.name=Tester",
+                "-c",
+                "user.email=test@example.org",
+                "commit",
+                "-qm",
+                "test"
+            ])
+            .current_dir(path.parent().unwrap())
+            .status()
+            .unwrap()
+            .success()
+    );
+    let mut delete = request("202", "remove");
+    delete.operation = Operation::Delete;
+    delete.native = false;
+    let deletion = chat(state(), delete, channel()).await.unwrap();
+    assert_eq!(deletion.changes[0].operation, Operation::Delete);
+    assert!(
+        decide(state(), "202".into(), true, Operation::Edit, 0, None)
+            .await
+            .is_err()
+    );
+    assert!(
+        trial(state(), "202".into(), 0, test, false)
+            .await
+            .unwrap()
+            .report
+            .failed()
+    );
+    assert!(path.exists());
+    decide(state(), "202".into(), true, Operation::Delete, 0, None)
+        .await
+        .unwrap();
+    assert!(!path.exists());
+    undo_write(state(), "202".into()).await.unwrap();
     assert_eq!(fs::read_to_string(path).unwrap(), "value = 0\n");
 }

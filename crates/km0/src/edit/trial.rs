@@ -234,10 +234,21 @@ impl Proposal {
         for (i, file) in self.target.files.iter().enumerate() {
             self.verify(i)?;
             let path = dir.0.join(&file.name);
+            if self.operation() == Operation::Create {
+                fs::create_dir_all(path.parent().unwrap())?;
+                fs::OpenOptions::new()
+                    .create_new(true)
+                    .write(true)
+                    .open(&path)?
+                    .write_all(self.replacements[i].as_ref().ok_or("缺少内容")?.as_bytes())?;
+                continue;
+            }
             if fs::read_to_string(&path)? != file.original {
                 return Err("副本与提案输入不一致".into());
             }
-            if let Some(content) = &self.replacements[i] {
+            if self.operation() == Operation::Delete {
+                fs::remove_file(path)?;
+            } else if let Some(content) = &self.replacements[i] {
                 fs::write(path, content)?
             }
         }

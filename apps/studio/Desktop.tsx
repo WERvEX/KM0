@@ -109,7 +109,10 @@ function Basis({ route }: { route: Routing }) {
     </details>
   );
 }
+const operations = { edit: "修改", create: "新增", delete: "删除" };
+type Operation = keyof typeof operations;
 type Turn = {
+  operation?: Operation;
   saved?: boolean;
   parked?: boolean;
   fallback?: string;
@@ -127,7 +130,7 @@ type Turn = {
   decision?: string;
   critique?: string;
 };
-type Change = { name: string; diff: string };
+type Change = { operation: Operation; name: string; diff: string };
 type Report = { command: string; status: string; elapsed_ms: number; exit_code: number | null; tail: string };
 type Thread = { id: string; turns: Turn[]; agent?: string };
 const FileDiff = memo(function FileDiff({ change, first }: { change: Change; first: boolean }) {
@@ -137,6 +140,7 @@ const FileDiff = memo(function FileDiff({ change, first }: { change: Change; fir
   return (
     <details open={first}>
       <summary>
+        <b className={change.operation === "delete" ? "failure" : ""}>{operations[change.operation]}</b>
         {change.name}
         <small>
           +{added} −{removed}
@@ -191,6 +195,8 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   const [runner, setRunner] = useState(false);
   const [resumeId, setResumeId] = useState("");
   const [native, setNativeTools] = useState(false);
+  const [operation, chooseOperation] = useState<Operation>("edit");
+  const [deleteApproval, approveDelete] = useState("");
   const [path, setPath] = useState<string | null>(null);
   const [preview, review] = useState<{ id: string; changes: Change[]; author: string; revision: number }>();
   const [reviewer, setReviewer] = useState("");
@@ -243,13 +249,14 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   const [team, allowTeam] = useState(false);
   const canTeam = !selected && path === null && profiles.length >= 3;
   const sendingFile = path !== null;
-  const canBatch = settings.runner && sendingFile && native && !selected;
+  const deleting = sendingFile && operation === "delete";
+  const canBatch = operation === "edit" && settings.runner && sendingFile && native && !selected;
   const batch = canBatch && runner;
   function profile(id: string) {
     const p = config?.profiles[id];
     return p ? `${p.agent === "codex" ? "Codex" : "Claude Code"} · ${p.model}` : id;
   }
-  const drafts = useRef(new Map<string, { text: string; path: string | null; agent: string }>());
+  const drafts = useRef(new Map<string, { text: string; path: string | null; operation: Operation; agent: string }>());
   useEffect(() => {
     const narrow = window.matchMedia("(max-width: 760px)");
     const resize = () => toggle(!narrow.matches);
@@ -262,7 +269,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       input.current?.focus();
       return;
     }
-    if (draft || path !== null) drafts.current.set(current, { text: draft, path, agent: selected });
+    if (draft || path !== null) drafts.current.set(current, { text: draft, path, operation, agent: selected });
     else drafts.current.delete(current);
     const previous = drafts.current.get(id);
     drafts.current.delete(id);
@@ -280,6 +287,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     );
     setRunner(false);
     setNativeTools(false);
+    chooseOperation(previous?.operation ?? "edit");
     setPath(previous?.path ?? null);
     write(previous?.text ?? "");
     if (window.innerWidth <= 760) toggle(false);
@@ -384,8 +392,10 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         const data = await invoke<{ author: string; changes: Change[]; revision: number }>(action, {
           id: t.id,
           paths: t.path,
+          operation: t.operation ?? "edit",
           request: t.text,
         });
+        approveDelete("");
         review({ id: t.id, ...data });
         selectCheck("");
         setTrial(undefined);
@@ -423,6 +433,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         id: t.id,
         apply,
         revision: preview.revision,
+        operation: t.operation ?? "edit",
         check: apply && check ? check : null,
       });
       if (apply) {
@@ -489,7 +500,11 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     }
   }
   async function send(retry?: Turn) {
-    const text = retry?.text ?? draft.trim();
+    const text = retry?.text ?? (deleting && !draft.trim() ? `预览删除 ${path?.trim()}` : draft.trim());
+    if (!retry && sendingFile && operation !== "edit" && path?.trim().includes("\n")) {
+      warn("新增和删除每次只允许指定一个文件");
+      return;
+    }
     if (retry && (preview || (!retry.saved && retry.id !== resumeId))) return;
     const grouped = !!retry || batch;
     if (!retry && batch && (path?.split("\n").filter((p) => p.trim()).length ?? 0) < 2) {
@@ -498,12 +513,20 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     }
     if (!text || searching || running || deciding || (!retry && sendingFile && (!path?.trim() || preview))) return;
     const local = !retry && !sendingFile && text === "/status";
-    if (!local && !profiles.length) {
+    if (!local && !deleting && !profiles.length) {
       edit(true);
       return;
     }
     const id = retry?.id ?? crypto.getRandomValues(new Uint32Array(4)).join("-");
-    const turn: Turn = { saved: retry?.saved, id, text, batch: grouped, steps: [], path: retry?.path ?? path?.trim() };
+    const turn: Turn = {
+      operation: retry || !sendingFile ? "edit" : operation,
+      saved: retry?.saved,
+      id,
+      text,
+      batch: grouped,
+      steps: [],
+      path: retry?.path ?? path?.trim(),
+    };
     // Only include prior successful model exchanges from this thread, never local Git output.
     const history =
       chat?.turns
@@ -572,6 +595,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         batch: grouped,
         resume: !!retry,
         editPath: turn.path ?? null,
+        operation: turn.operation,
         native: grouped || (sendingFile && native),
         team: canTeam && team,
         votes:
@@ -603,6 +627,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         selectCheck("");
         setTrial(undefined);
         setRepair(false);
+        approveDelete("");
         review({ id, changes, revision: 0, author: author ?? (selected || config?.primary || "") });
         setReviewer("");
       }
@@ -763,7 +788,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                   <Mark /> KM0{" "}
                   <small>
                     {t.path
-                      ? `提案 · ${t.path.split(/\n/).filter(Boolean).length} 个输入文件`
+                      ? `${operations[t.operation ?? "edit"]}提案 · ${t.path.split(/\n/).filter(Boolean).length} 个输入文件`
                       : t.text === "/status"
                         ? "本地 Git"
                         : "只读问答"}
@@ -892,8 +917,10 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                                     >
                                       在副本中测试
                                     </button>
-                                    <small>副本仅含 Git 已跟踪文件。测试以你的权限运行，仅限可信项目。</small>
-                                    {!t.batch && (
+                                    <small>
+                                      副本基于 Git 已跟踪文件并应用当前提案。测试以你的权限运行，仅限可信项目。
+                                    </small>
+                                    {!t.batch && t.operation !== "delete" && (
                                       <label className="retry">
                                         <input
                                           type="checkbox"
@@ -923,14 +950,33 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                                 )}
                               </div>
                             )}
+                            {t.operation === "delete" && (
+                              <label className="retry failure">
+                                <input
+                                  type="checkbox"
+                                  checked={deleteApproval === t.id}
+                                  onChange={(e) => approveDelete(e.target.checked ? t.id : "")}
+                                  disabled={!!running || deciding}
+                                />
+                                我确认从工作区删除 {preview.changes[0]?.name}
+                              </label>
+                            )}
                             <div className="actions">
                               <button
                                 type="button"
-                                disabled={!!running || deciding}
-                                className="primary"
+                                disabled={
+                                  !!running || deciding || (t.operation === "delete" && deleteApproval !== t.id)
+                                }
+                                className={t.operation === "delete" ? "primary remove-file" : "primary"}
                                 onClick={() => resolve(t, true)}
                               >
-                                {deciding && running === t.id ? "写入并测试中…" : check ? "确认写入并测试" : "确认写入"}
+                                {deciding && running === t.id
+                                  ? "应用并测试中…"
+                                  : (t.operation === "delete"
+                                      ? "确认删除"
+                                      : t.operation === "create"
+                                        ? "确认新增"
+                                        : "确认写入") + (check ? "并测试" : "")}
                               </button>
                               <button type="button" disabled={!!running || deciding} onClick={() => resolve(t, false)}>
                                 放弃
@@ -1089,6 +1135,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                         onClick={() => {
                           setRunner(false);
                           setNativeTools(false);
+                          chooseOperation(t.operation ?? "edit");
                           setPath(t.path ?? null);
                           write(t.text);
                           input.current?.focus();
@@ -1150,6 +1197,24 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
           <div className="composer">
             {path !== null && (
               <div className="file-entry">
+                <select
+                  aria-label="文件操作"
+                  disabled={searching || !!running || deciding}
+                  value={operation}
+                  onChange={(e) => {
+                    chooseOperation(e.target.value as Operation);
+                    setRunner(false);
+                    setNativeTools(false);
+                    setPath("");
+                    warn("");
+                  }}
+                >
+                  {Object.entries(operations).map(([id, title]) => (
+                    <option key={id} value={id}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
                 <textarea
                   aria-label="文件路径"
                   rows={Math.min(4, path.split("\n").length + 1)}
@@ -1159,17 +1224,26 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                     warn("");
                     setPath(e.target.value);
                   }}
-                  placeholder="每行一个 Git 已跟踪的相对路径，最多 8 个，例如 src/main.rs"
+                  placeholder={
+                    operation === "create"
+                      ? "新文件路径，例如 src/utils.ts"
+                      : deleting
+                        ? "一个已跟踪且无改动的文件"
+                        : "每行一个已跟踪路径，最多 8 个"
+                  }
                 />
-                <FilePicker
-                  disabled={searching || !!running || deciding}
-                  value={path}
-                  change={(paths) => {
-                    warn("");
-                    setPath(paths);
-                  }}
-                />
-                {!path.trim() && (
+                {operation !== "create" && (
+                  <FilePicker
+                    limit={deleting ? 1 : 8}
+                    disabled={searching || !!running || deciding}
+                    value={path}
+                    change={(paths) => {
+                      warn("");
+                      setPath(paths);
+                    }}
+                  />
+                )}
+                {operation === "edit" && !path.trim() && (
                   <button
                     type="button"
                     disabled={!draft.trim() || searching || !!running}
@@ -1195,6 +1269,14 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                 </button>
               </div>
             )}
+            {deleting && (
+              <div className="native-notice">本机生成删除预览，不调用模型。只有勾选确认并点击删除后才会移除文件。</div>
+            )}
+            {sendingFile && operation === "create" && (
+              <div className="native-notice">
+                在已有目录中新增一个文本文件。不会覆盖已有路径，写入后由你决定是否加入 Git。
+              </div>
+            )}
             {sendingFile && native && (
               <div className="native-notice">
                 {batch
@@ -1209,7 +1291,13 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
               ref={input}
               aria-label="消息"
               placeholder={
-                sendingFile ? "描述需求，可用文件名或函数名推荐文件…" : "询问项目，或输入 /status 查看 Git 变更"
+                deleting
+                  ? "删除原因（可选）"
+                  : operation === "create" && sendingFile
+                    ? "描述要生成的内容…"
+                    : sendingFile
+                      ? "描述需求，可用文件名或函数名推荐文件…"
+                      : "询问项目，或输入 /status 查看 Git 变更"
               }
               value={draft}
               onChange={(e) => write(e.target.value)}
@@ -1233,6 +1321,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                   onClick={() => {
                     setRunner(false);
                     setNativeTools(false);
+                    chooseOperation("edit");
                     setPath("");
                   }}
                   title={preview ? "请先处理待审提案" : "生成修改提案"}
@@ -1241,7 +1330,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                   修改文件
                 </button>
               )}
-              {sendingFile && (
+              {sendingFile && !deleting && (
                 <button
                   className="team"
                   type="button"
@@ -1266,7 +1355,9 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                   {runner ? <Check /> : <Boxes />}Runner
                 </button>
               )}
-              {profiles.length ? (
+              {deleting ? (
+                <small>仅本地预览</small>
+              ) : profiles.length ? (
                 <label>
                   <Route />
                   <select
@@ -1316,7 +1407,12 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                   type="button"
                   aria-label="发送"
                   className="send primary"
-                  disabled={!draft.trim() || searching || deciding || (sendingFile && (!path?.trim() || !!preview))}
+                  disabled={
+                    (!draft.trim() && !deleting) ||
+                    searching ||
+                    deciding ||
+                    (sendingFile && (!path?.trim() || !!preview))
+                  }
                   onClick={() => send()}
                 >
                   <ArrowUp />
@@ -1328,17 +1424,19 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
             <GitBranch />
             {project}
             <span>
-              {sendingFile
-                ? native
-                  ? "仅复制所选文件 · 确认后写入原项目"
-                  : "文件全文会发送给所选 CLI，确认后写入"
-                : draft.trim() === "/status"
-                  ? "只读取本地 Git 状态"
-                  : nativeSession
-                    ? "指定智能体 · 在本机保留并续接原生会话"
-                    : canTeam && team
-                      ? "最多 4 次调用 · 两位专家可见最近 4 轮上下文"
-                      : "最近 4 轮问答会随问题交给所选 CLI"}
+              {deleting
+                ? "确认删除前可在副本中测试"
+                : sendingFile
+                  ? native
+                    ? "仅复制所选文件 · 确认后写入原项目"
+                    : "文件全文会发送给所选 CLI，确认后写入"
+                  : draft.trim() === "/status"
+                    ? "只读取本地 Git 状态"
+                    : nativeSession
+                      ? "指定智能体 · 在本机保留并续接原生会话"
+                      : canTeam && team
+                        ? "最多 4 次调用 · 两位专家可见最近 4 轮上下文"
+                        : "最近 4 轮问答会随问题交给所选 CLI"}
             </span>
           </div>
         </footer>

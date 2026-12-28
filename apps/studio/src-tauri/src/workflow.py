@@ -31,7 +31,7 @@ else:
         assert "acceptEdits" in sys.argv and not Path(".git").exists()
         if data["failed_test"]:
             assert "AssertionError" in data["failed_test"]["output"]
-        Path("calc.py").write_text(
+        Path(data["files"][0]).write_text(
             "value = 42\n" if data["failed_test"] else "value = 1\n"
         )
         print("updated")

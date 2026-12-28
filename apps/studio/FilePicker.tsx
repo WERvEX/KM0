@@ -3,10 +3,12 @@ import { FolderOpen, Search, X } from "lucide-react";
 import { useRef, useState } from "react";
 
 export function FilePicker({
+  limit,
   value,
   change,
   disabled,
 }: {
+  limit: number;
   value: string;
   change: (paths: string) => void;
   disabled: boolean;
@@ -48,7 +50,10 @@ export function FilePicker({
       </button>
       <dialog ref={dialog} className="picker" aria-label="选择项目文件">
         <header>
-          选择文件 <small>{checked.length} / 8</small>
+          选择文件{" "}
+          <small>
+            {checked.length} / {limit}
+          </small>
           <button className="end" type="button" aria-label="关闭文件选择" onClick={() => dialog.current?.close()}>
             <X />
           </button>
@@ -68,7 +73,7 @@ export function FilePicker({
               <input
                 type="checkbox"
                 checked={checked.includes(path)}
-                disabled={!checked.includes(path) && checked.length >= 8}
+                disabled={!checked.includes(path) && checked.length >= limit}
                 onChange={(e) => select(e.target.checked ? [...checked, path] : checked.filter((x) => x !== path))}
               />
               {path}
@@ -85,7 +90,7 @@ export function FilePicker({
           <button
             type="button"
             className="primary end"
-            disabled={checked.length > 8}
+            disabled={checked.length > limit}
             onClick={() => {
               change(checked.join("\n"));
               dialog.current?.close();

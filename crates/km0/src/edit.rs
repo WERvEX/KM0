@@ -1,6 +1,9 @@
 //! A model can only refer to user-selected files by index, never by a new path.
 pub mod batch;
+mod lifecycle;
 mod native;
+pub use lifecycle::Operation;
+use lifecycle::Reverse;
 mod trial;
 use crate::Result;
 use serde::{Deserialize, Serialize};
@@ -23,12 +26,14 @@ struct File {
 }
 #[derive(Clone)]
 pub struct Target {
+    operation: Operation,
     project: PathBuf,
     files: Vec<File>,
 }
 
 #[derive(Serialize, Clone)]
 pub struct Change {
+    pub operation: Operation,
     pub name: String,
     pub diff: String,
 }
@@ -132,7 +137,11 @@ impl Target {
                 original,
             });
         }
-        Ok(Self { project, files })
+        Ok(Self {
+            operation: Operation::Edit,
+            project,
+            files,
+        })
     }
     pub fn prompt(&self, request: &str) -> Result<String> {
         if request.trim().is_empty() || request.len() > 16 * 1024 {
@@ -141,7 +150,7 @@ impl Target {
         let files = self.files.iter().enumerate().map(|(index, f)| {
             serde_json::json!({"index": index, "file": f.name, "current_content": f.original})
         }).collect::<Vec<_>>();
-        let data = serde_json::json!({"files":files,"request":request});
+        let data = serde_json::json!({"operation":self.operation,"files":files,"request":request});
         let schema = if self.files.len() == 1 {
             r#"{"summary":"...","content":"full updated file"}"#
         } else {
@@ -186,17 +195,33 @@ impl Target {
                 return Err("提案重复修改同一文件".into());
             }
             check_text(&replacement.content)?;
-            if replacement.content.trim().is_empty() || replacement.content == file.original {
+            if self.operation == Operation::Delete {
+                if !replacement.content.is_empty() {
+                    return Err("删除提案不得包含替换内容".into());
+                }
+            } else if replacement.content.trim().is_empty() || replacement.content == file.original
+            {
                 return Err(format!("{} 的内容为空或未变更", file.name).into());
             }
+            let before = if self.operation == Operation::Create {
+                "/dev/null".into()
+            } else {
+                format!("a/{}", file.name)
+            };
+            let after = if self.operation == Operation::Delete {
+                "/dev/null".into()
+            } else {
+                format!("b/{}", file.name)
+            };
             let diff = TextDiff::configure()
                 .timeout(Duration::from_secs(1))
                 .diff_lines(&file.original, &replacement.content)
                 .unified_diff()
                 .context_radius(3)
-                .header(&format!("a/{}", file.name), &format!("b/{}", file.name))
+                .header(&before, &after)
                 .to_string();
             changes.push(Change {
+                operation: self.operation,
                 name: file.name.clone(),
                 diff,
             });
@@ -219,6 +244,8 @@ impl Target {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedProposal {
+    #[serde(default)]
+    operation: Operation,
     project: PathBuf,
     files: Vec<File>,
     replacements: Vec<Option<String>>,
@@ -226,6 +253,7 @@ pub struct SavedProposal {
 impl Proposal {
     pub fn save(&self) -> SavedProposal {
         SavedProposal {
+            operation: self.operation(),
             project: self.target.project.clone(),
             files: self.target.files.clone(),
             replacements: self.replacements.clone(),
@@ -234,7 +262,8 @@ impl Proposal {
 }
 impl SavedProposal {
     pub fn restore(self, target: Target) -> Result<Proposal> {
-        if self.project != target.project
+        if self.operation != target.operation
+            || self.project != target.project
             || self.files != target.files
             || self.replacements.len() != target.files.len()
         {
@@ -262,6 +291,9 @@ impl Drop for Staged {
 }
 impl Staged {
     fn new(path: &Path, bytes: &[u8]) -> Result<Self> {
+        Self::prepare(path, bytes, Some(fs::metadata(path)?.permissions()))
+    }
+    fn prepare(path: &Path, bytes: &[u8], permissions: Option<fs::Permissions>) -> Result<Self> {
         let temp = path.with_file_name(format!(
             ".km0-{}-{}.tmp",
             std::process::id(),
@@ -279,7 +311,9 @@ impl Staged {
         let mut out = options.open(&temp)?;
         let staged = Self(temp);
         out.write_all(bytes)?;
-        out.set_permissions(fs::metadata(path)?.permissions())?;
+        if let Some(permissions) = permissions {
+            out.set_permissions(permissions)?;
+        }
         out.sync_all()?;
         Ok(staged)
     }
@@ -293,14 +327,17 @@ struct StagedWrite<'a> {
     prior: Staged,
 }
 /// One in-memory reverse write. Never reset the Git index or untracked files.
-pub struct Undo(Proposal);
+pub struct Undo(Reverse);
 impl Undo {
     pub fn restore(self) -> Result<String> {
-        self.0.apply()
+        self.0.restore()
     }
 }
 impl Proposal {
     pub fn apply_with_undo(mut self) -> Result<(String, Undo)> {
+        if self.operation() != Operation::Edit {
+            return self.commit_special();
+        }
         let result = self.commit(|src, dst| fs::rename(src, dst))?;
         for (file, content) in self.target.files.iter_mut().zip(&mut self.replacements) {
             if let Some(next) = content {
@@ -309,9 +346,12 @@ impl Proposal {
         }
         self.changes.clear();
         self.summary.clear();
-        Ok((result, Undo(self)))
+        Ok((result, Undo(Reverse::Edit(self))))
     }
     fn verify(&self, index: usize) -> Result<()> {
+        if self.operation() != Operation::Edit {
+            return self.verify_special();
+        }
         let file = &self.target.files[index];
         if read(&self.target.project, &file.name)? != file.original {
             return Err(format!("{} 在审阅期间已变化，请重新生成提案", file.name).into());
@@ -319,7 +359,7 @@ impl Proposal {
         Ok(())
     }
     pub fn apply(self) -> Result<String> {
-        self.commit(|src, dst| fs::rename(src, dst))
+        self.apply_with_undo().map(|(message, _)| message)
     }
     fn commit(&self, replace: impl Fn(&Path, &Path) -> std::io::Result<()>) -> Result<String> {
         let project = &self.target.project;

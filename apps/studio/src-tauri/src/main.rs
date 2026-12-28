@@ -8,6 +8,7 @@ mod sessions;
 mod startup;
 #[cfg(all(test, target_os = "linux"))]
 mod workflow;
+use km0::edit::Operation;
 use km0::{Config, Stage, invoke, routing};
 use serde::Serialize;
 use std::{
@@ -148,6 +149,8 @@ struct Reply {
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Request {
+    #[serde(default)]
+    operation: Operation,
     batch: bool,
     resume: bool,
     native: bool,
@@ -168,6 +171,31 @@ enum Outcome {
 }
 
 impl Request {
+    fn delete(&self, project: &std::path::Path) -> km0::Result<Outcome> {
+        if self.batch || self.native || self.operation != Operation::Delete {
+            return Err("删除只能单独预览".into());
+        }
+        let paths = startup::paths(
+            self.edit_path.as_deref().ok_or("请选择删除路径")?,
+            cfg!(windows),
+        );
+        let proposal =
+            km0::edit::Target::for_operation(project, &paths, self.operation)?.deletion()?;
+        Ok(Outcome::Review(Pending {
+            route: None,
+            batch: false,
+            native: false,
+            verdict: None,
+            revision: 0,
+            model: String::new(),
+            codex: false,
+            id: self.id.clone(),
+            author: String::new(),
+            request: self.question.clone(),
+            proposal,
+        }))
+    }
+
     fn execute(
         &self,
         project: &std::path::Path,
@@ -187,7 +215,10 @@ impl Request {
         };
         if let Some(name) = &self.edit_path {
             let paths = startup::paths(name, cfg!(windows));
-            let target = km0::edit::Target::open_many(project, &paths)?;
+            if self.batch && self.operation != Operation::Edit {
+                return Err("Runner 仅支持修改已有文件".into());
+            }
+            let target = km0::edit::Target::for_operation(project, &paths, self.operation)?;
             let auto = self.native && self.selected.is_none();
             let id = if self.batch {
                 config.primary.clone()
@@ -365,6 +396,7 @@ async fn decide(
     desktop: State<'_, Desktop>,
     id: String,
     apply: bool,
+    operation: Operation,
     revision: u32,
     check: Option<km0::verify::Check>,
 ) -> Result<Decision, String> {
@@ -375,10 +407,9 @@ async fn decide(
             return Err("请先等待当前任务结束".into());
         }
         let mut pending = desktop.proposal.lock().unwrap();
-        if pending
-            .as_ref()
-            .is_none_or(|p| p.id != id || p.revision != revision)
-        {
+        if pending.as_ref().is_none_or(|p| {
+            p.id != id || p.revision != revision || p.proposal.operation() != operation
+        }) {
             return Err("提案已失效，请重新生成".into());
         }
         let proposal = pending.take().unwrap().proposal;
@@ -479,6 +510,9 @@ async fn chat(
     request: Request,
     events: Channel<Stage>,
 ) -> Result<Reply, String> {
+    if request.edit_path.is_none() && request.operation != Operation::Edit {
+        return Err("缺少文件路径".into());
+    }
     if request.edit_path.is_none() && request.question.trim() == "/status" {
         let project = desktop.project.clone();
         let answer = tauri::async_runtime::spawn_blocking(move || {
@@ -503,7 +537,11 @@ async fn chat(
         if request.edit_path.is_some() && desktop.proposal.lock().unwrap().is_some() {
             return Err("请先处理待审提案".into());
         }
-        let config = desktop.settings()?.config.ok_or("请先配置智能体")?;
+        let config = if request.operation == Operation::Delete {
+            None
+        } else {
+            Some(desktop.settings()?.config.ok_or("请先配置智能体")?)
+        };
         desktop.failed_question.lock().unwrap().take();
         *active = Some((request.id.clone(), cancel.clone()));
         config
@@ -527,8 +565,9 @@ async fn chat(
         .map(|p| (p, desktop.checkpoint.clone()));
     let root = desktop.sessions.clone();
     let flag = cancel.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        request.execute(&project, &root, &config, &flag, events, runner)
+    let result = tauri::async_runtime::spawn_blocking(move || match config {
+        Some(config) => request.execute(&project, &root, &config, &flag, events, runner),
+        None => request.delete(&project),
     })
     .await;
     let mut active = desktop.active.lock().unwrap();
@@ -615,8 +654,8 @@ async fn trial(
             .filter(|p| p.id == id && p.revision == revision)
             .ok_or("提案版本已变化")?;
         let profile = if repair {
-            if item.batch {
-                return Err("分组提案请重新规划修改".into());
+            if item.batch || item.proposal.operation() == Operation::Delete {
+                return Err("分组或删除提案不支持返工".into());
             }
             let config = desktop.settings()?.config.ok_or("请先配置智能体")?;
             let p = config.get(&item.author).map_err(|e| e.to_string())?;

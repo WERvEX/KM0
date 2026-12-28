@@ -301,6 +301,7 @@ struct Snapshot {
 impl Batch {
     fn subset(&self, i: usize) -> Target {
         Target {
+            operation: Operation::Edit,
             project: self.target.project.clone(),
             files: self.tasks[i]
                 .files
@@ -396,6 +397,7 @@ mod tests {
             r#"{"primary":"a","profiles":{"a":{"agent":"codex","enabled":true,"model":"A","strengths":""},"off":{"agent":"claude","enabled":false,"model":"B","strengths":""}}}"#,
         )?;
         let target = Target {
+            operation: Operation::Edit,
             project: PathBuf::new(),
             files: ["x", "y"]
                 .map(|name| File {

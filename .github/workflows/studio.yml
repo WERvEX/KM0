@@ -1,5 +1,7 @@
 name: Studio desktop
 on:
+  push:
+    branches: ["studio/preview-*"]
   workflow_dispatch:
   pull_request:
     paths:

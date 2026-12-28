@@ -2,7 +2,7 @@
 
 **在一个聊天窗口里调度本机的 Codex 和 Claude Code。** 你描述任务，主模型判断难度，从你启用的智能体和模型中选择执行者，再复核结果。涉及代码修改时，你可以先在副本里跑测试，看完差异再决定是否写入项目。
 
-[Studio 预览版源码](https://github.com/WERvEX/KM0/tree/studio/preview-16) · [使用指南](https://github.com/WERvEX/KM0/blob/studio/preview-16/docs/STUDIO.md) · [下载经典版 1.2.2](https://github.com/WERvEX/KM0/releases/tag/v1.2.2)
+[Studio 预览版源码](apps/studio) · [使用指南](docs/STUDIO.md) · [下载经典版 1.2.2](https://github.com/WERvEX/KM0/releases/tag/v1.2.2)
 
 ![KM0 Studio 打开 CartKit 项目，首页提供检查变更、探索项目和管理智能体三个入口](docs/screenshots/studio/workspace.png)
 
@@ -49,11 +49,9 @@
 
 ## 从源码启动 Studio
 
-准备 Git、Node.js 22.12+、pnpm 10.28.0、稳定版 Rust 和 [Tauri 2 平台依赖](https://v2.tauri.app/start/prerequisites/)。要调用模型，请先在本机安装并登录 Codex CLI 或 Claude Code。
+准备 Git、Node.js 22.12+、pnpm 10.28.0、稳定版 Rust 和 [Tauri 2 平台依赖](https://v2.tauri.app/start/prerequisites/)。要调用模型，请先在本机安装并登录 Codex CLI 或 Claude Code。在包含 `apps/studio` 的预览分支根目录执行以下命令。
 
 ```sh
-git clone --branch studio/preview-16 https://github.com/WERvEX/KM0.git KM0-Studio
-cd KM0-Studio
 pnpm install --frozen-lockfile
 pnpm studio:desktop
 ```
@@ -65,7 +63,7 @@ pnpm studio:desktop
 ## 使用边界
 
 - **本机调度**沿用各 CLI 的登录、网络和计费设置。提示词、文件内容或日志可能发送到模型服务。请勿选择含密钥或敏感数据的文件。
-- **编辑范围**限于你选中的 1 至 8 个 Git 已跟踪文件，支持可写、非隐藏的 UTF-8 文本。单文件上限 64 KiB，总计上限 192 KiB。
+- **编辑范围**由你指定。可修改 1 至 8 个 Git 已跟踪文件，或单独新增、删除一个文件。仅支持可写、非隐藏的 UTF-8 文本，单文件上限 64 KiB，总计上限 192 KiB。删除还需核对路径并勾选确认。
 - **临时副本**只隔开常规文件修改。CLI 和项目测试仍可能访问本机资源或联网，请仅在可信环境中运行。
 
-[完整配置与故障排查](https://github.com/WERvEX/KM0/blob/studio/preview-16/docs/STUDIO.md) · [经典版使用说明](https://github.com/WERvEX/KM0/blob/v1.2.2/README.md) · [Apache License 2.0](LICENSE)
+[完整配置与故障排查](docs/STUDIO.md) · [经典版使用说明](https://github.com/WERvEX/KM0/blob/v1.2.2/README.md) · [Apache License 2.0](LICENSE)

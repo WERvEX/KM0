@@ -82,6 +82,7 @@ pub(super) async fn restore_draft(
     id: String,
     request: String,
     paths: String,
+    operation: km0::edit::Operation,
 ) -> Result<Review, String> {
     let file = location(&desktop, &id)?;
     let project = desktop.project.clone();
@@ -94,7 +95,8 @@ pub(super) async fn restore_draft(
         {
             return Err("暂存内容与会话不匹配".into());
         }
-        let target = Target::open_many(&project, &startup::paths(&paths, cfg!(windows)))?;
+        let target =
+            Target::for_operation(&project, &startup::paths(&paths, cfg!(windows)), operation)?;
         let proposal = saved.proposal.restore(target)?;
         Ok(Pending {
             id: saved.id,
