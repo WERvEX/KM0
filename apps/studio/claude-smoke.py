@@ -2,13 +2,12 @@
 import json
 import os
 import shutil
-import subprocess
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from harness_fixture import run_fixture
 
 
 class Messages(BaseHTTPRequestHandler):
@@ -46,13 +45,13 @@ def main():
     with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0), Messages) as server:
         project = Path(folder) / "repo"
         project.mkdir()
-        env = {k: os.environ[k] for k in ("PATH","CARGO_HOME","RUSTUP_HOME","CARGO_PROFILE_DEV_DEBUG") if k in os.environ}
+        env = {"PATH": os.environ["PATH"]}
         env.update(HOME=folder, KM0_TEST_PROJECT=str(project), ANTHROPIC_API_KEY="local-fixture",
                    ANTHROPIC_BASE_URL=f"http://127.0.0.1:{server.server_port}",
                    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
-            subprocess.run(["cargo","test","--locked","--test","claude_live","--","--ignored"],cwd=ROOT,env=env,timeout=120,check=True)
+            run_fixture("claude_live", env, project)
         finally:
             server.shutdown()
 

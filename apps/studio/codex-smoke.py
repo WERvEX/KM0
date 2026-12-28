@@ -9,7 +9,9 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-KM0 = Path(__file__).resolve().parents[2] / "target/debug/km0"
+from harness_fixture import ROOT, run_fixture
+
+KM0 = ROOT / "target/debug/km0"
 calls = []
 
 
@@ -20,10 +22,15 @@ class Responses(BaseHTTPRequestHandler):
             return
         data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         calls.append(data["model"])
+        if len(calls) == 5:
+            context = json.dumps(data["input"])
+            assert "session one" in context and "first response" in context and "session two" in context
         replies = [
             '{"action":"delegate","profile":"dev","kind":"code","reason":"inspect"}',
             "worker draft",
             "reviewed answer",
+            "first response",
+            "second response",
         ]
         item = {
             "type": "message",
@@ -101,6 +108,9 @@ stream_max_retries = 0
             assert calls == ["lead", "dev", "lead"], calls
             assert out.stdout.strip() == "reviewed answer", out.stdout
             print("Codex delegation and review passed")
+            env["KM0_CODEX_FIXTURE"] = folder
+            run_fixture("codex_live", env, repo)
+            assert calls[3:] == ["session","session"], calls
         finally:
             server.shutdown()
 
