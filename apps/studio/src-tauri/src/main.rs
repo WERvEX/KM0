@@ -152,6 +152,8 @@ struct Request {
     #[serde(default)]
     operation: Operation,
     batch: bool,
+    #[serde(default)]
+    local_batch: bool,
     resume: bool,
     native: bool,
     votes: Vec<routing::Vote>,
@@ -203,7 +205,7 @@ impl Request {
         config: &Config,
         flag: &AtomicBool,
         events: Channel<Stage>,
-        runner: Option<(PathBuf, Checkpoint)>,
+        runner: (Option<PathBuf>, Checkpoint),
     ) -> km0::Result<Outcome> {
         let progress = |stage| {
             if matches!(stage, Stage::AttemptFailed { .. }) && flag.load(Ordering::Acquire) {
@@ -216,7 +218,7 @@ impl Request {
         if let Some(name) = &self.edit_path {
             let paths = startup::paths(name, cfg!(windows));
             if self.batch && self.operation != Operation::Edit {
-                return Err("Runner 仅支持修改已有文件".into());
+                return Err("分组仅支持修改已有文件".into());
             }
             let target = km0::edit::Target::for_operation(project, &paths, self.operation)?;
             let auto = self.native && self.selected.is_none();
@@ -243,12 +245,18 @@ impl Request {
             let mut route = None;
             let proposal = if self.batch {
                 if !auto {
-                    return Err("Runner 仅支持自动分派的原生编辑".into());
+                    return Err("分组仅支持自动分派的原生编辑".into());
                 }
-                let (script, checkpoint) = runner.ok_or("Runner 未启用")?;
-                if !script.is_absolute() || !script.is_file() {
-                    return Err("请将 KM0_RUNNER 指向可信的 studio.py 绝对路径".into());
-                }
+                let (runner, checkpoint) = runner;
+                let script = if self.local_batch {
+                    None
+                } else {
+                    let script = runner.as_deref().ok_or("Runner 未启用")?;
+                    if !script.is_absolute() || !script.is_file() {
+                        return Err("请将 KM0_RUNNER 指向可信的 studio.py 绝对路径".into());
+                    }
+                    Some(script)
+                };
                 let mut batch = if self.resume {
                     let mut guard = checkpoint.lock().unwrap();
                     if guard
@@ -280,7 +288,7 @@ impl Request {
                         flag,
                     )?
                 };
-                let result = batch.execute(&script, config, flag, progress);
+                let result = batch.execute(script, config, flag, progress);
                 *checkpoint.lock().unwrap() = Some((self.id.clone(), batch));
                 result?
             } else if self.native {
@@ -559,10 +567,7 @@ async fn chat(
                 && request.question.ends_with(*q)
         })
         .map(|q| (request.id.clone(), q.to_owned()));
-    let runner = desktop
-        .runner
-        .clone()
-        .map(|p| (p, desktop.checkpoint.clone()));
+    let runner = (desktop.runner.clone(), desktop.checkpoint.clone());
     let root = desktop.sessions.clone();
     let flag = cancel.clone();
     let result = tauri::async_runtime::spawn_blocking(move || match config {

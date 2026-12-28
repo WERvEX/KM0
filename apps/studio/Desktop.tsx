@@ -46,7 +46,7 @@ type Stage = {
   resumed?: boolean;
 };
 const actions = {
-  batch: "Runner",
+  batch: "分组",
   preparing: "准备选中文件副本",
   editing: "原生工具编辑",
   inspecting: "检查范围与差异",
@@ -117,6 +117,7 @@ type Turn = {
   parked?: boolean;
   fallback?: string;
   batch?: boolean;
+  localBatch?: boolean;
   route?: Routing;
   ratedAt?: number;
   finishedAt?: number;
@@ -250,7 +251,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   const canTeam = !selected && path === null && profiles.length >= 3;
   const sendingFile = path !== null;
   const deleting = sendingFile && operation === "delete";
-  const canBatch = operation === "edit" && settings.runner && sendingFile && native && !selected;
+  const canBatch = operation === "edit" && sendingFile && native && !selected;
   const batch = canBatch && runner;
   function profile(id: string) {
     const p = config?.profiles[id];
@@ -508,7 +509,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     if (retry && (preview || (!retry.saved && retry.id !== resumeId))) return;
     const grouped = !!retry || batch;
     if (!retry && batch && (path?.split("\n").filter((p) => p.trim()).length ?? 0) < 2) {
-      warn("Runner 至少需要两份可独立修改的文件");
+      warn("分组至少需要两份可独立修改的文件");
       return;
     }
     if (!text || searching || running || deciding || (!retry && sendingFile && (!path?.trim() || preview))) return;
@@ -524,6 +525,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       id,
       text,
       batch: grouped,
+      localBatch: grouped && (retry ? !!retry.localBatch : !settings.runner),
       steps: [],
       path: retry?.path ?? path?.trim(),
     };
@@ -593,6 +595,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         plain: local || turn.path ? null : text,
         selected: retry ? null : selected || null,
         batch: grouped,
+        localBatch: turn.localBatch,
         resume: !!retry,
         editPath: turn.path ?? null,
         operation: turn.operation,
@@ -1125,7 +1128,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                           {t.saved ? "更新" : "保存"}恢复点（含明文源码）
                         </button>
                       )}
-                      {settings.runner && (t.id === resumeId || t.saved) && (
+                      {(t.localBatch || settings.runner) && (t.id === resumeId || t.saved) && (
                         <button type="button" disabled={!!running || !!preview || deciding} onClick={() => send(t)}>
                           继续未完成任务
                         </button>
@@ -1280,7 +1283,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
             {sendingFile && native && (
               <div className="native-notice">
                 {batch
-                  ? "Runner 分派 2–4 项任务，最多两项并行，含规划与复核最多 6 次调用。下游收到上游摘要。"
+                  ? `${settings.runner ? "Runner 分批" : "本机动态"}分派 2–4 项任务，最多两项并行，含规划与复核最多 6 次调用。下游收到上游摘要。`
                   : selected
                     ? "指定配置编辑副本。"
                     : "主模型可分派给任一已启用配置并复核差异，最多调用 3 次。"}
@@ -1352,7 +1355,8 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                   aria-pressed={runner}
                   onClick={() => setRunner(!runner)}
                 >
-                  {runner ? <Check /> : <Boxes />}Runner
+                  {runner ? <Check /> : <Boxes />}
+                  {settings.runner ? "Runner" : "动态分组"}
                 </button>
               )}
               {deleting ? (

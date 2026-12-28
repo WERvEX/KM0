@@ -126,9 +126,13 @@ KM0_PROJECT_DIR=/path/to/your/repo KM0_TERRACEMEM="$HOME/.config/km0/memory.json
 
 服务可能调用外部模型并更新已有事实。回执确认事件归档，不能保证每条事实都已生效。冲突请在 TerraceMem 审核。服务可能先保存消息再提取，若超时（60 秒）、中断或回执不符，请先核对服务端记录，KM0 不自动重试。Linux 桌面与模拟 HTTP 服务已验证确认前零提交、确认后一次提交，未连接真实数据库。
 
+### 本机动态分组（Preview 18）
+
+不配置 Runner 时，在「修改文件」选择 2 至 8 个已有文件，开启原生编辑、自动调度与「动态分组」。主模型一次规划 2 至 4 项任务，优先执行依赖链较长的任务。最多两项同时执行，任一完成后立即检查文件并调度已满足依赖的任务。下游收到前置任务摘要。失败后停止分派，保留已成功的结果，可用下述恢复点继续。重试沿用原调度方式。启用 Runner 时保留原分批协议。
+
 ### 可选的 Runner 调度（Preview 7）
 
-独立模式无需安装或启动 Runner。要启用分组任务，需要 Python 3.10 以上版本和可信的 Runner 调度脚本。解压后在预览包目录运行以下命令。源码用户可将脚本路径替换为 KM0-runner 仓库的 `src/km0_runner/studio.py` 绝对路径。
+独立模式无需安装或启动 Runner。要使用外部调度，需要 Python 3.10 以上版本和可信的 Runner 调度脚本。解压后在预览包目录运行以下命令。源码用户可将脚本路径替换为 KM0-runner 仓库的 `src/km0_runner/studio.py` 绝对路径。
 
 ```sh
 KM0_PROJECT_DIR=/path/to/your/repo KM0_RUNNER="$PWD/optional/runner/studio.py" ./km0-studio

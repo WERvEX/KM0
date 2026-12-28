@@ -86,6 +86,7 @@ async fn exercise() {
     let request = |id: &str, question: &str| Request {
         operation: Operation::Edit,
         batch: false,
+        local_batch: false,
         resume: false,
         native: true,
         votes: vec![],

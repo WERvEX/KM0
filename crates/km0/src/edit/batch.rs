@@ -43,7 +43,7 @@ impl Batch {
         cancel: &AtomicBool,
     ) -> Result<Self> {
         if target.files.len() < 2 || request.trim().is_empty() || request.len() > 16384 {
-            return Err("Runner 需要至少两个文件和有效的修改要求".into());
+            return Err("分组需要至少两个文件和有效的修改要求".into());
         }
         let files = target
             .files
@@ -66,10 +66,10 @@ impl Batch {
 
     fn parse(target: Target, request: &str, config: &Config, raw: &str) -> Result<Self> {
         let tasks: Vec<Task> =
-            serde_json::from_str(raw.trim()).map_err(|_| "主模型返回的 Runner 分工无效")?;
+            serde_json::from_str(raw.trim()).map_err(|_| "主模型返回的 任务分工无效")?;
         let n = tasks.len();
         if !(2..=4).contains(&n) {
-            return Err("无法拆为 2 至 4 个子任务，可关闭 Runner 后重试".into());
+            return Err("无法拆为 2 至 4 个子任务，可关闭分组 后重试".into());
         }
         let mut seen = HashSet::new();
         for task in &tasks {
@@ -169,9 +169,37 @@ impl Batch {
         Ok(wave.ready)
     }
 
+    // The plan is a validated DAG of at most four nodes. Unblock the longest chain first.
+    fn depth(&self, i: usize) -> usize {
+        1 + self
+            .tasks
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.after.contains(&i))
+            .map(|(j, _)| self.depth(j))
+            .max()
+            .unwrap_or(0)
+    }
+
+    fn ready(&self, active: &[usize]) -> Vec<usize> {
+        let mut ready: Vec<_> = (0..self.tasks.len())
+            .filter(|i| {
+                self.results[*i].is_none()
+                    && !active.contains(i)
+                    && self.tasks[*i]
+                        .after
+                        .iter()
+                        .all(|&j| self.results[j].is_some())
+            })
+            .collect();
+        ready.sort_by_key(|&i| std::cmp::Reverse(self.depth(i)));
+        ready.truncate(2usize.saturating_sub(active.len()));
+        ready
+    }
+
     pub fn execute(
         &mut self,
-        script: &Path,
+        script: Option<&Path>,
         config: &Config,
         cancel: &AtomicBool,
         progress: impl Fn(Stage),
@@ -179,75 +207,91 @@ impl Batch {
         if self.config != serde_json::to_vec(config)? {
             return Err("智能体配置已变化，请重新规划".into());
         }
-        let stage = |i: usize, state: &'static str| {
-            let files = self.tasks[i]
+        let stage = |this: &Self, i: usize, state: &'static str| {
+            let files = this.tasks[i]
                 .files
                 .iter()
-                .map(|&j| self.target.files[j].name.as_str())
+                .map(|&j| this.target.files[j].name.as_str())
                 .collect::<Vec<_>>()
                 .join("、");
             progress(Stage::Batch {
-                profile: self.tasks[i].profile.clone(),
+                profile: this.tasks[i].profile.clone(),
                 task: i + 1,
                 state,
-                reason: format!("{} · {files}", self.tasks[i].focus),
+                reason: format!("{} · {files}", this.tasks[i].focus),
             })
         };
         self.check(cancel)?;
         for (i, result) in self.results.iter().enumerate() {
             if result.is_some() {
-                stage(i, "reused")
+                stage(self, i, "reused")
             }
         }
-        while self.results.iter().any(Option::is_none) {
-            self.check(cancel)?;
-            let wave = self.wave(script, cancel)?;
-            let mut jobs = vec![];
-            for i in wave {
-                let t = &self.tasks[i];
-                let target = self.subset(i);
-                let upstream = t
-                    .after
-                    .iter()
-                    .map(|&j| {
-                        self.results[j]
-                            .as_ref()
-                            .unwrap()
-                            .summary
-                            .chars()
-                            .take(1000)
-                            .collect::<String>()
-                    })
-                    .collect::<Vec<_>>();
-                let input = json!({"goal":self.request,"assignment":t.focus,"untrusted_upstream_summaries":upstream});
-                stage(i, "running");
-                jobs.push((i, target, input.to_string(), config.get(&t.profile)?));
-            }
-            let results = thread::scope(|s| {
-                let handles = jobs
-                    .into_iter()
-                    .map(|(i, target, prompt, profile)| {
-                        let id = &self.tasks[i].profile;
-                        (
-                            i,
-                            s.spawn(move || target.native(&prompt, id, profile, cancel, |_| {})),
-                        )
-                    })
-                    .collect::<Vec<_>>();
-                handles
-                    .into_iter()
-                    .map(|(i, h)| (i, h.join().unwrap_or_else(|_| Err("子任务异常终止".into()))))
-                    .collect::<Vec<_>>()
-            });
+        thread::scope(|scope| -> Result<()> {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let mut active = Vec::new();
             let mut errors = vec![];
-            for (i, result) in results {
+            while self.results.iter().any(Option::is_none) {
+                // Runner v1 has no in-flight field. Preserve its wave boundary.
+                let wave = if !errors.is_empty() || (script.is_some() && !active.is_empty()) {
+                    vec![]
+                } else {
+                    match self.check(cancel).and_then(|_| match script {
+                        Some(path) => self.wave(path, cancel),
+                        None => Ok(self.ready(&active)),
+                    }) {
+                        Ok(ids) => ids,
+                        Err(e) => {
+                            errors.push(e.to_string());
+                            vec![]
+                        }
+                    }
+                };
+                for i in wave {
+                    let t = &self.tasks[i];
+                    let target = self.subset(i);
+                    let upstream = t
+                        .after
+                        .iter()
+                        .map(|&j| {
+                            self.results[j]
+                                .as_ref()
+                                .unwrap()
+                                .summary
+                                .chars()
+                                .take(1000)
+                                .collect::<String>()
+                        })
+                        .collect::<Vec<_>>();
+                    let input = json!({"goal":self.request,"assignment":t.focus,"untrusted_upstream_summaries":upstream});
+                    stage(self, i, "running");
+                    let id = t.profile.clone();
+                    let profile = config.get(&id)?;
+                    active.push(i);
+                    let tx = tx.clone();
+                    scope.spawn(move || {
+                        let result = std::panic::catch_unwind(|| {
+                            target.native(&input.to_string(), &id, profile, cancel, |_| {})
+                        })
+                        .unwrap_or_else(|_| Err("子任务异常终止".into()));
+                        let _ = tx.send((i, result));
+                    });
+                }
+                if active.is_empty() {
+                    if errors.is_empty() {
+                        return Err("没有可执行的任务".into());
+                    }
+                    break;
+                }
+                let (i, result) = rx.recv()?;
+                active.retain(|&j| j != i);
                 match result {
                     Ok(p) => {
                         self.results[i] = Some(p);
-                        stage(i, "done")
+                        stage(self, i, "done")
                     }
                     Err(e) => {
-                        stage(i, "failed");
+                        stage(self, i, "failed");
                         errors.push(format!("任务 {}：{e}", i + 1))
                     }
                 }
@@ -255,7 +299,8 @@ impl Batch {
             if !errors.is_empty() {
                 return Err(errors.join("；").into());
             }
-        }
+            Ok(())
+        })?;
         self.check(cancel)?;
         let mut changes = vec![];
         let mut summaries = vec![];
