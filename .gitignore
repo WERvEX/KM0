@@ -31,3 +31,8 @@ Desktop.ini
 # The 0.1.0 database the upgrade test starts from
 !apps/desktop/src/main/db/fixtures/*.db
 apps/desktop/live-run-output/
+
+/target/
+
+/apps/studio/src-tauri/target/
+/apps/studio/src-tauri/gen/

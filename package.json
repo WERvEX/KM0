@@ -26,7 +26,10 @@
     "registry:fetch": "pnpm --filter @km0/registry run fetch",
     "registry:build": "pnpm --filter @km0/registry build",
     "eval:replay": "pnpm --filter @km0/eval replay",
-    "eval:record": "pnpm --filter @km0/eval record"
+    "eval:record": "pnpm --filter @km0/eval record",
+    "studio": "pnpm --filter @km0/studio dev",
+    "studio:build": "pnpm --filter @km0/studio build",
+    "studio:desktop": "pnpm studio:build && cargo run --locked --manifest-path apps/studio/src-tauri/Cargo.toml"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

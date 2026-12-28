@@ -1,0 +1,64 @@
+name: Studio desktop
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/studio/**'
+      - 'crates/km0/**'
+      - 'Cargo.*'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/studio.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev
+      - run: pnpm install --filter @km0/studio --frozen-lockfile
+      - run: pnpm studio:build
+      - run: cargo test --locked
+      - run: cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml
+      - run: cargo build --release --locked
+      - run: cargo build --release --locked --manifest-path apps/studio/src-tauri/Cargo.toml
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) { choco install nsis -y }
+      - name: Smoke test and archive
+        shell: bash
+        run: |
+          set -eu
+          ext=""
+          if [[ "$RUNNER_OS" == Windows ]]; then ext=".exe"; fi
+          mkdir studio
+          cp "target/release/km0$ext" "apps/studio/src-tauri/target/release/km0-studio$ext" docs/STUDIO.md LICENSE studio/
+          ./studio/km0"$ext" status
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            (cd studio && 7z a ../studio-Windows-x64.zip .)
+            cp apps/studio/packaging/studio.nsi studio/
+            (cd studio && "/c/Program Files (x86)/NSIS/makensis.exe" studio.nsi)
+            mv studio/KM0-Studio-Setup.exe studio-Windows-x64.exe
+          else
+            tar czf studio-Linux-x64.tar.gz studio
+            sh apps/studio/packaging/debian.sh studio studio-Linux-x64.deb
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-${{ runner.os }}-x64
+          path: studio-*-x64.*
+          if-no-files-found: error

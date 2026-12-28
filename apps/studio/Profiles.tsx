@@ -1,0 +1,134 @@
+import { invoke } from "@tauri-apps/api/core";
+import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+
+type Profile = { prior?: number; agent: "codex" | "claude"; model: string; strengths: string; enabled: boolean };
+type Config = { primary: string; profiles: Record<string, Profile> };
+export type Settings = {
+  runner: boolean;
+  memory: boolean;
+  destination: string | null;
+  checks: { id: string; label: string }[];
+  project: string;
+  external: boolean;
+  config: Config | null;
+};
+export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s: Settings) => void }) {
+  const [profiles, set] = useState(() => Object.entries(settings.config?.profiles ?? {}));
+  const [primary, select] = useState(settings.config?.primary ?? "");
+  const [error, fail] = useState("");
+  const [busy, lock] = useState(false);
+  const enabled = profiles.filter(([, p]) => p.enabled);
+  const lead = enabled.find(([id]) => id === primary)?.[0] ?? enabled[0]?.[0] ?? "";
+  function patch(id: string, fields: Partial<Profile>) {
+    set(profiles.map(([key, p]) => [key, key === id ? { ...p, ...fields } : p]));
+  }
+  async function save() {
+    if (
+      profiles.some(([, p]) => p.prior !== undefined && (!Number.isInteger(p.prior) || p.prior < 0 || p.prior > 100))
+    ) {
+      fail("初始参考分需填写 0 至 100 的整数");
+      return;
+    }
+    lock(true);
+    try {
+      const config = { primary: lead, profiles: Object.fromEntries(profiles) };
+      onSave(await invoke<Settings>("configure", { config }));
+    } catch (e) {
+      fail(String(e));
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <>
+      <p>只启用你已安装、已登录的本机 CLI。使用其现有账户和计费设置。模型 ID 请与 CLI 保持一致。</p>
+      <fieldset disabled={busy || settings.external}>
+        {profiles.map(([id, p]) => (
+          <div key={id} className="profile">
+            <div className="bar">
+              <select
+                aria-label="本机工具"
+                value={p.agent}
+                onChange={(e) => patch(id, { prior: undefined, agent: e.target.value as Profile["agent"] })}
+              >
+                <option value="codex">Codex</option>
+                <option value="claude">Claude Code</option>
+              </select>
+              <label>
+                <input type="checkbox" checked={p.enabled} onChange={(e) => patch(id, { enabled: e.target.checked })} />
+                启用
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="lead"
+                  disabled={!p.enabled}
+                  checked={lead === id}
+                  onChange={() => select(id)}
+                />
+                主模型
+              </label>
+              <button
+                type="button"
+                className="end"
+                aria-label="移除配置"
+                onClick={() => set(profiles.filter(([key]) => id !== key))}
+              >
+                <Trash2 />
+              </button>
+            </div>
+            <input
+              type="text"
+              aria-label="模型 ID"
+              placeholder="模型 ID"
+              value={p.model}
+              onChange={(e) => patch(id, { prior: undefined, model: e.target.value.trim() })}
+            />
+            <input
+              type="text"
+              aria-label="擅长领域"
+              placeholder="擅长领域，例如 Rust、前端（可选）"
+              value={p.strengths}
+              onChange={(e) => patch(id, { strengths: e.target.value })}
+            />
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              aria-label="初始参考分"
+              placeholder="初始参考分 0–100（可选，可参考 ModelDial）"
+              value={p.prior ?? ""}
+              onChange={(e) => patch(id, { prior: e.target.value === "" ? undefined : Number(e.target.value) })}
+            />
+          </div>
+        ))}
+        {!settings.external && (
+          <div className="bar">
+            <button
+              type="button"
+              onClick={() =>
+                set([
+                  ...profiles,
+                  [
+                    crypto.getRandomValues(new Uint32Array(3)).join("-"),
+                    { agent: "codex", model: "", strengths: "", enabled: false },
+                  ],
+                ])
+              }
+            >
+              <Plus />
+              添加配置
+            </button>
+            <button className="primary end" disabled={profiles.some(([, p]) => !p.model)} type="button" onClick={save}>
+              保存配置
+            </button>
+          </div>
+        )}
+      </fieldset>
+      {settings.external && <p>配置由 KM0_PROFILES 文件管理。</p>}
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}

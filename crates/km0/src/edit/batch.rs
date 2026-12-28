@@ -1,0 +1,519 @@
+//! Runner schedules opaque indices. Studio owns profile resolution and all file access.
+use super::*;
+use crate::{
+    Config, Stage, invoke, output,
+    routing::{Vote, edit_options},
+};
+use serde_json::json;
+use std::{
+    collections::HashSet,
+    sync::atomic::{AtomicBool, Ordering},
+    thread,
+};
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Task {
+    profile: String,
+    focus: String,
+    files: Vec<usize>,
+    after: Vec<usize>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Wave {
+    version: u8,
+    ready: Vec<usize>,
+}
+
+pub struct Batch {
+    target: Target,
+    tasks: Vec<Task>,
+    request: String,
+    config: Vec<u8>,
+    results: Vec<Option<Proposal>>,
+}
+
+impl Batch {
+    pub fn plan(
+        target: Target,
+        request: &str,
+        config: &Config,
+        votes: &[Vote],
+        cancel: &AtomicBool,
+    ) -> Result<Self> {
+        if target.files.len() < 2 || request.trim().is_empty() || request.len() > 16384 {
+            return Err("Runner 需要至少两个文件和有效的修改要求".into());
+        }
+        let files = target
+            .files
+            .iter()
+            .enumerate()
+            .map(|(i, f)| json!({"index":i,"path":f.name}))
+            .collect::<Vec<_>>();
+        let data = json!({"request":request,"files":files,"profiles":edit_options(config,votes)?});
+        let prompt = format!(
+            r#"Plan only. Do not use tools. Split the edit into 2 to 4 tasks. Each task must edit at least one file. Assign every listed file index exactly once. Each worker only gets its assigned copies and summaries from prerequisites. Give concrete instructions and shared interfaces in focus. Pick enabled profile IDs. after contains zero-based task indices of prerequisites, empty for independent tasks. No cycles. If unsuitable return []. Return ONLY a JSON array of objects like {{"profile":"id","focus":"...","files":[0],"after":[]}}. Input: {data}"#
+        );
+        let raw = invoke(
+            config.get(&config.primary)?,
+            &prompt,
+            &target.project,
+            cancel,
+        )?;
+        Self::parse(target, request, config, &raw)
+    }
+
+    fn parse(target: Target, request: &str, config: &Config, raw: &str) -> Result<Self> {
+        let tasks: Vec<Task> =
+            serde_json::from_str(raw.trim()).map_err(|_| "主模型返回的 Runner 分工无效")?;
+        let n = tasks.len();
+        if !(2..=4).contains(&n) {
+            return Err("无法拆为 2 至 4 个子任务，可关闭 Runner 后重试".into());
+        }
+        let mut seen = HashSet::new();
+        for task in &tasks {
+            config.get(&task.profile)?;
+            if task.focus.trim().is_empty()
+                || task.focus.len() > 4096
+                || task.files.is_empty()
+                || task
+                    .files
+                    .iter()
+                    .any(|&i| i >= target.files.len() || !seen.insert(i))
+                || task.after.iter().any(|&i| i >= n)
+                || task.after.iter().collect::<HashSet<_>>().len() != task.after.len()
+            {
+                return Err("任务分工无效或文件范围重叠".into());
+            }
+        }
+        if seen.len() != target.files.len() {
+            return Err("分工未覆盖全部文件".into());
+        }
+        let mut valid = HashSet::new();
+        for _ in 0..n {
+            for (i, t) in tasks.iter().enumerate() {
+                if t.after.iter().all(|j| valid.contains(j)) {
+                    valid.insert(i);
+                }
+            }
+        }
+        if valid.len() != n {
+            return Err("任务存在循环依赖".into());
+        }
+        Ok(Self {
+            target,
+            tasks,
+            results: vec![None; n],
+            request: request.into(),
+            config: serde_json::to_vec(config)?,
+        })
+    }
+
+    fn check(&self, cancel: &AtomicBool) -> Result<()> {
+        if cancel.load(Ordering::Acquire) {
+            return Err("任务已停止".into());
+        }
+        for file in &self.target.files {
+            if read(&self.target.project, &file.name)? != file.original {
+                return Err(format!("{} 已变化，请重新规划", file.name).into());
+            }
+        }
+        Ok(())
+    }
+
+    fn wave(&self, script: &Path, cancel: &AtomicBool) -> Result<Vec<usize>> {
+        let tasks = self
+            .tasks
+            .iter()
+            .map(|t| json!({"files":t.files,"after":t.after}))
+            .collect::<Vec<_>>();
+        let done = self
+            .results
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| r.as_ref().map(|_| i))
+            .collect::<Vec<_>>();
+        let input = json!({"version":1,"files":self.target.files.len(),"tasks":tasks,"done":done});
+        let mut cmd = crate::platform::tool("python3");
+        cmd.args(["-I", "-S", "-B"]).arg(script);
+        let response = output(
+            cmd,
+            "Runner",
+            &input.to_string(),
+            script.parent().ok_or("Runner 路径无效")?,
+            cancel,
+            10,
+        )?;
+        let wave: Wave =
+            serde_json::from_str(&response).map_err(|_| "Runner 返回的调度数据无效")?;
+        self.validate_wave(wave)
+    }
+
+    fn validate_wave(&self, wave: Wave) -> Result<Vec<usize>> {
+        let mut seen = HashSet::new();
+        if wave.version != 1
+            || !(1..=2).contains(&wave.ready.len())
+            || wave.ready.iter().any(|&i| {
+                i >= self.tasks.len()
+                    || !seen.insert(i)
+                    || self.results[i].is_some()
+                    || self.tasks[i]
+                        .after
+                        .iter()
+                        .any(|&j| self.results[j].is_none())
+            })
+        {
+            return Err("Runner 调度结果越界、重复或未满足依赖".into());
+        }
+        Ok(wave.ready)
+    }
+
+    pub fn execute(
+        &mut self,
+        script: &Path,
+        config: &Config,
+        cancel: &AtomicBool,
+        progress: impl Fn(Stage),
+    ) -> Result<Proposal> {
+        if self.config != serde_json::to_vec(config)? {
+            return Err("智能体配置已变化，请重新规划".into());
+        }
+        let stage = |i: usize, state: &'static str| {
+            let files = self.tasks[i]
+                .files
+                .iter()
+                .map(|&j| self.target.files[j].name.as_str())
+                .collect::<Vec<_>>()
+                .join("、");
+            progress(Stage::Batch {
+                profile: self.tasks[i].profile.clone(),
+                task: i + 1,
+                state,
+                reason: format!("{} · {files}", self.tasks[i].focus),
+            })
+        };
+        self.check(cancel)?;
+        for (i, result) in self.results.iter().enumerate() {
+            if result.is_some() {
+                stage(i, "reused")
+            }
+        }
+        while self.results.iter().any(Option::is_none) {
+            self.check(cancel)?;
+            let wave = self.wave(script, cancel)?;
+            let mut jobs = vec![];
+            for i in wave {
+                let t = &self.tasks[i];
+                let target = self.subset(i);
+                let upstream = t
+                    .after
+                    .iter()
+                    .map(|&j| {
+                        self.results[j]
+                            .as_ref()
+                            .unwrap()
+                            .summary
+                            .chars()
+                            .take(1000)
+                            .collect::<String>()
+                    })
+                    .collect::<Vec<_>>();
+                let input = json!({"goal":self.request,"assignment":t.focus,"untrusted_upstream_summaries":upstream});
+                stage(i, "running");
+                jobs.push((i, target, input.to_string(), config.get(&t.profile)?));
+            }
+            let results = thread::scope(|s| {
+                let handles = jobs
+                    .into_iter()
+                    .map(|(i, target, prompt, profile)| {
+                        let id = &self.tasks[i].profile;
+                        (
+                            i,
+                            s.spawn(move || target.native(&prompt, id, profile, cancel, |_| {})),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                handles
+                    .into_iter()
+                    .map(|(i, h)| (i, h.join().unwrap_or_else(|_| Err("子任务异常终止".into()))))
+                    .collect::<Vec<_>>()
+            });
+            let mut errors = vec![];
+            for (i, result) in results {
+                match result {
+                    Ok(p) => {
+                        self.results[i] = Some(p);
+                        stage(i, "done")
+                    }
+                    Err(e) => {
+                        stage(i, "failed");
+                        errors.push(format!("任务 {}：{e}", i + 1))
+                    }
+                }
+            }
+            if !errors.is_empty() {
+                return Err(errors.join("；").into());
+            }
+        }
+        self.check(cancel)?;
+        let mut changes = vec![];
+        let mut summaries = vec![];
+        for (i, p) in self.results.iter().flatten().enumerate() {
+            summaries.push(format!(
+                "{}. {}",
+                i + 1,
+                p.summary.chars().take(2000).collect::<String>()
+            ));
+            for (&index, replacement) in self.tasks[i].files.iter().zip(&p.replacements) {
+                if let Some(content) = replacement {
+                    changes.push(Replacement {
+                        index,
+                        content: content.clone(),
+                    })
+                }
+            }
+        }
+        self.target.clone().build(Candidate {
+            changes,
+            summary: summaries.join("\n"),
+        })
+    }
+
+    pub fn matches(&self, request: &str, paths: &[String]) -> bool {
+        self.request == request && self.target.files.iter().map(|f| &f.name).eq(paths)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Snapshot {
+    version: u8,
+    id: String,
+    project: PathBuf,
+    inputs: Vec<(String, String)>,
+    tasks: Vec<Task>,
+    request: String,
+    config: String,
+    results: Vec<Option<(String, Vec<Option<String>>)>>,
+}
+
+impl Batch {
+    fn subset(&self, i: usize) -> Target {
+        Target {
+            project: self.target.project.clone(),
+            files: self.tasks[i]
+                .files
+                .iter()
+                .map(|&j| self.target.files[j].clone())
+                .collect(),
+        }
+    }
+
+    pub fn snapshot(&self, id: &str) -> Result<Vec<u8>> {
+        let results = self
+            .results
+            .iter()
+            .map(|p| {
+                p.as_ref().map(|p| {
+                    (
+                        p.summary.chars().take(2000).collect::<String>(),
+                        &p.replacements,
+                    )
+                })
+            })
+            .collect::<Vec<_>>();
+        Ok(serde_json::to_vec(&json!({
+            "version":1,"id":id,"project":self.target.project,
+            "inputs":self.target.files.iter().map(|f|(&f.name,&f.original)).collect::<Vec<_>>(),
+            "tasks":self.tasks,"request":self.request,"config":std::str::from_utf8(&self.config)?,"results":results
+        }))?)
+    }
+
+    // The caller opens the current user-selected files. Disk data never supplies paths to open.
+    pub fn restore(
+        target: Target,
+        config: &Config,
+        id: &str,
+        request: &str,
+        bytes: &[u8],
+    ) -> Result<Self> {
+        let saved: Snapshot = serde_json::from_slice(bytes)?;
+        if saved.version != 1
+            || saved.id != id
+            || saved.project != target.project
+            || saved.request != request
+            || request.trim().is_empty()
+            || request.len() > 16384
+            || saved.results.len() != saved.tasks.len()
+        {
+            return Err("恢复点与本次请求不匹配".into());
+        }
+        if saved.config.as_bytes() != serde_json::to_vec(config)? {
+            return Err("智能体配置已变化，请重新规划".into());
+        }
+        if !saved
+            .inputs
+            .iter()
+            .map(|(n, s)| (n, s))
+            .eq(target.files.iter().map(|f| (&f.name, &f.original)))
+        {
+            return Err("文件内容或范围已变化，请重新规划".into());
+        }
+        let mut batch = Self::parse(
+            target,
+            request,
+            config,
+            &serde_json::to_string(&saved.tasks)?,
+        )?;
+        for (i, result) in saved.results.into_iter().enumerate() {
+            if let Some((summary, items)) = result {
+                if items.len() != batch.tasks[i].files.len() || summary.chars().count() > 2000 {
+                    return Err("恢复点结果无效".into());
+                }
+                let changes = items
+                    .into_iter()
+                    .enumerate()
+                    .filter_map(|(index, item)| item.map(|content| Replacement { index, content }))
+                    .collect();
+                batch.results[i] = Some(batch.subset(i).build(Candidate { summary, changes })?);
+            }
+        }
+        for (i, t) in batch.tasks.iter().enumerate() {
+            if batch.results[i].is_some() && t.after.iter().any(|&j| batch.results[j].is_none()) {
+                return Err("恢复点缺少前置任务".into());
+            }
+        }
+        Ok(batch)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn parse(raw: &str) -> Result<Batch> {
+        let config = serde_json::from_str(
+            r#"{"primary":"a","profiles":{"a":{"agent":"codex","enabled":true,"model":"A","strengths":""},"off":{"agent":"claude","enabled":false,"model":"B","strengths":""}}}"#,
+        )?;
+        let target = Target {
+            project: PathBuf::new(),
+            files: ["x", "y"]
+                .map(|name| File {
+                    name: name.into(),
+                    original: "old".into(),
+                })
+                .to_vec(),
+        };
+        Batch::parse(target, "edit", &config, raw)
+    }
+    const PLAN: &str = r#"[{"profile":"a","focus":"one","files":[0],"after":[]},{"profile":"a","focus":"two","files":[1],"after":[0]}]"#;
+    #[test]
+    fn rejects_bad_plans_before_launch() {
+        assert!(
+            parse(PLAN)
+                .unwrap()
+                .matches("edit", &["x".into(), "y".into()])
+        );
+        for plan in [
+            PLAN.replace(":[1]", ":[0]"),
+            PLAN.replace(":[]", ":[1]"),
+            PLAN.replace(":\"a\"", ":\"off\""),
+            PLAN.replace(":[1]", ":[2]"),
+            PLAN.replace("\"focus\"", "\"command\""),
+            PLAN.replace("\"after\":[0]", "\"after\":[0,0]"),
+        ] {
+            assert!(parse(&plan).is_err(), "{plan}")
+        }
+    }
+    #[test]
+    fn refuses_dependency_bypass_and_replays() {
+        let mut batch = parse(PLAN).unwrap();
+        assert!(
+            batch
+                .validate_wave(Wave {
+                    version: 1,
+                    ready: vec![1]
+                })
+                .is_err()
+        );
+        assert!(
+            batch
+                .validate_wave(Wave {
+                    version: 1,
+                    ready: vec![0, 0]
+                })
+                .is_err()
+        );
+        assert!(
+            batch
+                .validate_wave(Wave {
+                    version: 2,
+                    ready: vec![0]
+                })
+                .is_err()
+        );
+        batch.results[0] = Some(
+            batch
+                .target
+                .clone()
+                .build(Candidate {
+                    summary: "ok".into(),
+                    changes: vec![Replacement {
+                        index: 0,
+                        content: "new".into(),
+                    }],
+                })
+                .unwrap(),
+        );
+        assert!(
+            batch
+                .validate_wave(Wave {
+                    version: 1,
+                    ready: vec![0]
+                })
+                .is_err()
+        );
+        assert_eq!(
+            batch
+                .validate_wave(Wave {
+                    version: 1,
+                    ready: vec![1]
+                })
+                .unwrap(),
+            [1]
+        );
+    }
+    #[test]
+    fn resume_revalidates_and_rebuilds() {
+        let mut b = parse(PLAN).unwrap();
+        let c: Config = serde_json::from_slice(&b.config).unwrap();
+        b.results[0] = Some(
+            b.subset(0)
+                .build(Candidate {
+                    summary: "one".into(),
+                    changes: vec![Replacement {
+                        index: 0,
+                        content: "new".into(),
+                    }],
+                })
+                .unwrap(),
+        );
+        let bytes = b.snapshot("123").unwrap();
+        let load = |data: &[u8]| Batch::restore(b.target.clone(), &c, "123", "edit", data);
+        let restored = load(&bytes).unwrap();
+        assert_eq!(restored.results[0].as_ref().unwrap().changes[0].name, "x");
+        assert!(restored.results[1].is_none());
+        for (path, value) in [
+            ("/id", json!("234")),
+            ("/config", json!("{}")),
+            ("/inputs/0/1", json!("changed")),
+            ("/tasks/0/files/0", json!(1)),
+            ("/results/0/1/0", json!("")),
+            ("/results", json!([null, ["two", ["new"]]])),
+        ] {
+            let mut v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            *v.pointer_mut(path).unwrap() = value;
+            assert!(load(&serde_json::to_vec(&v).unwrap()).is_err(), "{path}");
+        }
+    }
+}

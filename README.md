@@ -1,5 +1,7 @@
 # KM0
 
+> [KM0 2.0 独立模式原型](docs/STUDIO.md) 支持 `pnpm studio:desktop` 启动 Tauri 桌面版，支持 Codex 与 Claude Code 原生会话、项目反馈调度、双智能体复核、原生工具编辑、可选的 Runner 并行分派与恢复、多文件修改审批、副本测试和可选的失败返工，`pnpm studio` 启动网页演示。现有桌面版入口保持不变。
+
 KM0 是编码 Agent 的上游：你用一句话描述要做的事，KM0 判断它的复杂度，通过提问和你把需求与实现方案谈清楚，输出《产品需求文档》和《技术实现方案》，再把实现拆成任务，按公开榜单估计的能力为每个任务选择合适的 Agent 和模型（Claude Code、Codex、Cursor、Pi、DSH、ZCode、你自己添加的 Agent，或通用格式），生成可以直接交接的任务包，也可以一键直接交给对应的 Agent（Claude Code、Claude Desktop、Codex）或 KM0 Runner 执行。简单的任务交给便宜的模型，复杂的任务才用强模型。
 
 名字取自“零公里”：所有道路的里程都从这里起算。
