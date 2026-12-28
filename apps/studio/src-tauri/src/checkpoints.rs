@@ -7,7 +7,7 @@ use std::{
 
 const LIMIT: u64 = 4 * 1024 * 1024;
 
-fn path(root: &Path, id: &str) -> km0::Result<PathBuf> {
+pub(super) fn path(root: &Path, id: &str) -> km0::Result<PathBuf> {
     if id.is_empty() || id.len() > 64 || !id.bytes().all(|b| b.is_ascii_digit() || b == b'-') {
         return Err("恢复点编号无效".into());
     }
@@ -17,7 +17,9 @@ fn path(root: &Path, id: &str) -> km0::Result<PathBuf> {
 }
 
 pub fn read(root: &Path, id: &str) -> km0::Result<Vec<u8>> {
-    let file = path(root, id)?;
+    read_file(&path(root, id)?)
+}
+pub(super) fn read_file(file: &Path) -> km0::Result<Vec<u8>> {
     if !file.symlink_metadata()?.is_file() {
         return Err("恢复点文件无效".into());
     }
@@ -31,7 +33,7 @@ pub fn read(root: &Path, id: &str) -> km0::Result<Vec<u8>> {
     Ok(data)
 }
 
-fn write(file: &Path, data: &[u8]) -> km0::Result<()> {
+pub(super) fn write(file: &Path, data: &[u8]) -> km0::Result<()> {
     if data.len() as u64 > LIMIT {
         return Err("恢复点过大".into());
     }

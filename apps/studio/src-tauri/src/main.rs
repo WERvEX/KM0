@@ -1,6 +1,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod checkpoints;
+mod drafts;
+mod fallback;
 mod memory;
 mod sessions;
 mod startup;
@@ -33,6 +35,8 @@ struct Pending {
 }
 type Checkpoint = Arc<Mutex<Option<(String, km0::edit::batch::Batch)>>>;
 struct Desktop {
+    gateway: Option<Result<fallback::Gateway, String>>,
+    failed_question: Mutex<Option<(String, String)>>,
     undo: Mutex<Option<(String, km0::edit::Undo)>>,
     memory: Option<Result<memory::Connection, String>>,
     checkpoint: Checkpoint,
@@ -47,6 +51,8 @@ struct Desktop {
 
 #[derive(Serialize)]
 struct Settings {
+    fallback: Option<String>,
+    fallback_error: Option<String>,
     memory: bool,
     destination: Option<String>,
     runner: bool,
@@ -69,6 +75,16 @@ impl Desktop {
             Err(e) => return Err(format!("无法读取配置 {}：{e}", self.file.display())),
         };
         Ok(Settings {
+            fallback: self
+                .gateway
+                .as_ref()
+                .and_then(|g| g.as_ref().ok())
+                .map(fallback::Gateway::label),
+            fallback_error: self
+                .gateway
+                .as_ref()
+                .and_then(|g| g.as_ref().err())
+                .cloned(),
             memory: self.memory.is_some(),
             destination: self
                 .memory
@@ -140,6 +156,8 @@ struct Request {
     id: String,
     conversation: String,
     question: String,
+    #[serde(default)]
+    plain: Option<String>,
     selected: Option<String>,
     edit_path: Option<String>,
 }
@@ -486,11 +504,23 @@ async fn chat(
             return Err("请先处理待审提案".into());
         }
         let config = desktop.settings()?.config.ok_or("请先配置智能体")?;
+        desktop.failed_question.lock().unwrap().take();
         *active = Some((request.id.clone(), cancel.clone()));
         config
     };
 
     let project = desktop.project.clone();
+    let retry = request
+        .plain
+        .as_deref()
+        .filter(|q| {
+            matches!(desktop.gateway, Some(Ok(_)))
+                && request.edit_path.is_none()
+                && !q.trim().is_empty()
+                && q.len() <= 96 * 1024
+                && request.question.ends_with(*q)
+        })
+        .map(|q| (request.id.clone(), q.to_owned()));
     let runner = desktop
         .runner
         .clone()
@@ -505,6 +535,9 @@ async fn chat(
     *active = None;
     if cancel.load(Ordering::Acquire) {
         return Err("任务已停止".into());
+    }
+    if matches!(result, Ok(Err(_))) {
+        *desktop.failed_question.lock().unwrap() = retry;
     }
     match result
         .map_err(|e| e.to_string())?
@@ -533,6 +566,16 @@ async fn chat(
             Ok(reply)
         }
     }
+}
+
+#[tauri::command]
+async fn project_files(desktop: State<'_, Desktop>) -> Result<Vec<String>, String> {
+    let root = desktop.project.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        km0::edit::list_files(&root).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -687,6 +730,8 @@ fn main() {
                 .unwrap_or(app.path().app_config_dir()?.join("profiles.json"));
 
             app.manage(Desktop {
+                gateway: fallback::load(&project),
+                failed_question: Default::default(),
                 undo: Default::default(),
                 memory: memory::load(&project),
                 checkpoint: Default::default(),
@@ -732,7 +777,12 @@ fn main() {
             critique,
             resumable,
             checkpoints::checkpoint_file,
+            fallback::fallback_answer,
+            drafts::shelve,
+            drafts::restore_draft,
+            drafts::delete_draft,
             trial,
+            project_files,
             suggest
         ])
         .run(tauri::generate_context!())

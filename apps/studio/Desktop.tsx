@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import {
   ArrowUp,
+  ArrowUpRight,
   Boxes,
   Check,
   ChevronDown,
@@ -9,16 +10,21 @@ import {
   FilePenLine,
   Folder,
   GitBranch,
+  MessageSquare,
   PanelLeft,
   Route,
+  Search,
   ShieldCheck,
   Square,
   SquarePen,
+  Telescope,
   X,
 } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
+import { FilePicker } from "./FilePicker";
 import { Mark } from "./Mark";
 import { Profiles, type Settings } from "./Profiles";
+import { Elapsed, Pulse } from "./Pulse";
 
 const batchStates = { reused: "沿用已完成结果", done: "已完成", running: "执行中", failed: "未完成" };
 type Stage = {
@@ -105,6 +111,8 @@ function Basis({ route }: { route: Routing }) {
 }
 type Turn = {
   saved?: boolean;
+  parked?: boolean;
+  fallback?: string;
   batch?: boolean;
   route?: Routing;
   ratedAt?: number;
@@ -197,6 +205,9 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   const [deciding, decide] = useState(false);
   const [live, stream] = useState("");
   const [draft, write] = useState("");
+  const [filter, filterBy] = useState("");
+  const [retryable, offer] = useState("");
+  const [remote, setRemote] = useState("");
   const [running, run] = useState("");
   const [stopping, stop] = useState(false);
   const preferred = (t?: Thread) => (t?.agent && settings.config?.profiles[t.agent]?.enabled ? t.agent : "");
@@ -217,6 +228,16 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   const config = settings.config;
   const profiles = Object.entries(config?.profiles ?? {}).filter(([, p]) => p.enabled);
   const chat = threads.find((t) => t.id === current);
+  const activeChat = running ? threads.find((c) => c.turns.some((t) => t.id === running)) : undefined;
+  const task = activeChat?.turns.find((t) => t.id === running);
+  const phase = task?.steps.at(-1);
+  const visible = filter.trim()
+    ? threads.filter((c) =>
+        c.turns.some((t) =>
+          [t.text, t.path, t.answer].some((v) => v?.toLowerCase().includes(filter.trim().toLowerCase())),
+        ),
+      )
+    : threads;
   const project = settings.project.split(/[\\/]/).at(-1) || settings.project;
   const nativeSession = path === null && !!selected;
   const [team, allowTeam] = useState(false);
@@ -228,17 +249,39 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     const p = config?.profiles[id];
     return p ? `${p.agent === "codex" ? "Codex" : "Claude Code"} · ${p.model}` : id;
   }
+  const drafts = useRef(new Map<string, { text: string; path: string | null; agent: string }>());
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 760px)");
+    const resize = () => toggle(!narrow.matches);
+    narrow.addEventListener("change", resize);
+    return () => narrow.removeEventListener("change", resize);
+  }, []);
   function navigate(id: string) {
+    if (current === id) {
+      if (window.innerWidth <= 760) toggle(false);
+      input.current?.focus();
+      return;
+    }
+    if (draft || path !== null) drafts.current.set(current, { text: draft, path, agent: selected });
+    else drafts.current.delete(current);
+    const previous = drafts.current.get(id);
+    drafts.current.delete(id);
     suggestion.current++;
     search(false);
     allowTeam(false);
     askUndo("");
     open(id);
-    pick(preferred(threads.find((t) => t.id === id)));
+    pick(
+      previous
+        ? config?.profiles[previous.agent]?.enabled
+          ? previous.agent
+          : ""
+        : preferred(threads.find((t) => t.id === id)),
+    );
     setRunner(false);
     setNativeTools(false);
-    setPath(null);
-    write("");
+    setPath(previous?.path ?? null);
+    write(previous?.text ?? "");
     if (window.innerWidth <= 760) toggle(false);
     input.current?.focus();
   }
@@ -263,6 +306,11 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       else feed.current.scrollTop = feed.current.scrollHeight;
     }
   }, [chat]);
+  useEffect(() => {
+    if (trial && chat?.turns.some((t) => t.id === preview?.id)) {
+      feed.current?.querySelector("[data-pending] .trial")?.scrollIntoView({ block: "nearest" });
+    }
+  }, [trial, preview, chat]);
   useEffect(() => {
     const el = feed.current;
     if (live && el && el.scrollHeight - el.clientHeight - el.scrollTop < 130) el.scrollTop = el.scrollHeight;
@@ -327,6 +375,42 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       setRepair(false);
     }
   }
+  async function park(t: Turn, action: "shelve" | "restore_draft" | "delete_draft") {
+    if (deciding || running) return;
+    decide(true);
+    warn("");
+    try {
+      if (action === "restore_draft") {
+        const data = await invoke<{ author: string; changes: Change[]; revision: number }>(action, {
+          id: t.id,
+          paths: t.path,
+          request: t.text,
+        });
+        review({ id: t.id, ...data });
+        selectCheck("");
+        setTrial(undefined);
+        setRepair(false);
+        setReviewer("");
+        update(t.id, (r) => ({
+          ...r,
+          parked: false,
+          critique: "已恢复到内存，请重新检查差异与测试结果。关闭前可再次暂存。",
+        }));
+      } else {
+        await invoke(action, { id: t.id, revision: preview?.revision });
+        if (action === "shelve") review(undefined);
+        update(t.id, (r) => ({
+          ...r,
+          parked: action === "shelve",
+          decision: action === "delete_draft" ? "已删除暂存，文件未修改" : undefined,
+        }));
+      }
+    } catch (e) {
+      warn(String(e));
+    } finally {
+      decide(false);
+    }
+  }
   async function resolve(t: Turn, apply: boolean) {
     if (running || deciding || t.id !== preview?.id) return;
     decide(true);
@@ -387,6 +471,23 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       warn(`恢复点操作失败 · ${String(e)}`);
     }
   }
+  async function fallback(t: Turn) {
+    if (running || deciding || retryable !== t.id || !settings.fallback) return;
+    offer("");
+    setRemote(t.id);
+    run(t.id);
+    stop(false);
+    try {
+      const answer = await invoke<string>("fallback_answer", { id: t.id, question: t.text });
+      update(t.id, (r) => ({ ...r, fallback: `${settings.fallback}\n${answer}` }));
+    } catch (e) {
+      warn(String(e));
+    } finally {
+      setRemote("");
+      run("");
+      stop(false);
+    }
+  }
   async function send(retry?: Turn) {
     const text = retry?.text ?? draft.trim();
     if (retry && (preview || (!retry.saved && retry.id !== resumeId))) return;
@@ -415,7 +516,12 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         : `Earlier conversation (context only): ${JSON.stringify(history)}\nCurrent question: ${text}`;
     run(id);
     stop(false);
-    if (!retry) write("");
+    if (!retry) {
+      write("");
+      drafts.current.delete(current);
+    }
+    filterBy("");
+    offer("");
     if (retry) update(id, () => turn);
     else if (chat)
       set((list) => list.map((c) => (c === chat ? { ...c, agent: selected, turns: [...c.turns, turn] } : c)));
@@ -461,6 +567,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         id,
         conversation: chat?.id ?? id,
         question,
+        plain: local || turn.path ? null : text,
         selected: retry ? null : selected || null,
         batch: grouped,
         resume: !!retry,
@@ -508,6 +615,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       }));
     } catch (e) {
       if (grouped && (await invoke<boolean>("resumable", { id }).catch(() => false))) setResumeId(id);
+      if (settings.fallback && !local && !turn.path && String(e) !== "任务已停止") offer(id);
       update(id, (t) => ({ ...t, error: String(e) }));
     } finally {
       closed = true;
@@ -558,52 +666,94 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
               <Folder />
               {project}
             </div>
+            <label className="filter">
+              <Search />
+              <input
+                type="search"
+                aria-label="搜索对话"
+                placeholder="搜索对话与文件"
+                value={filter}
+                onChange={(e) => filterBy(e.target.value)}
+              />
+            </label>
             <nav>
-              {threads.map((c) => (
+              {!visible.length && <small>{filter ? "没有匹配的对话" : "还没有对话"}</small>}
+              {visible.map((c) => (
                 <button type="button" key={c.id} className={chat === c ? "chosen" : ""} onClick={() => navigate(c.id)}>
+                  <MessageSquare />
                   <span>{c.turns[0]?.text}</span>
+                  {c.turns.some((t) => t.parked) && <Folder aria-label="已暂存" />}
                   {c.turns.some((t) => t.id === preview?.id) && <FilePenLine aria-label="待审提案" />}
                   {c.turns.some((t) => t.id === running) && <CircleDashed className="spin" />}
                 </button>
               ))}
             </nav>
             <div className="bottom">
-              <ShieldCheck /> 独立模式
+              <ShieldCheck />{" "}
+              {settings.runner || settings.memory
+                ? [settings.runner && "Runner", settings.memory && "TerraceMem"].filter(Boolean).join(" · ")
+                : "独立模式"}
             </div>
           </aside>
         </>
       )}
-      <main>
+      <main className={!chat ? "welcome" : ""}>
         <header>
           <button type="button" aria-label="侧边栏" onClick={() => toggle(!wide)}>
             <PanelLeft />
           </button>
           <span>{chat?.turns[0]?.text || "新建对话"}</span>
           <button type="button" className="pill" onClick={() => edit(true)}>
-            本机 CLI · 写入需确认
+            <ShieldCheck /> 本机 CLI · 写入需确认
           </button>
         </header>
         <div className="scroll" ref={feed}>
           <article>
             {!chat && (
-              <div className="empty">
-                <Mark />
-                <h1>从项目开始</h1>
-                <p>{settings.project}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    write("/status");
-                    input.current?.focus();
-                  }}
-                >
-                  <GitBranch />
-                  查看 Git 变更 · 无需模型
-                </button>
-                <button type="button" onClick={() => edit(true)}>
-                  <Boxes />
-                  {profiles.length ? "管理智能体" : "配置本机智能体"}
-                </button>
+              <div className="landing">
+                <Pulse />
+                <h1>
+                  今天想在 <strong title={settings.project}>{project}</strong> 做什么？
+                </h1>
+                <p>
+                  {profiles.length
+                    ? `已启用 ${profiles.length} 个智能体配置 · 主模型 ${profile(config?.primary ?? "")}`
+                    : "配置本机智能体，开始第一次协作"}
+                </p>
+                <div className="launchers">
+                  <button
+                    type="button"
+                    disabled={!!running || sendingFile || !!draft.trim()}
+                    onClick={() => {
+                      write("/status");
+                      input.current?.focus();
+                    }}
+                  >
+                    <GitBranch />
+                    <b>检查变更</b>
+                    <small>本地 Git 状态</small>
+                    <ArrowUpRight />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!!running || sendingFile || !!draft.trim()}
+                    onClick={() => {
+                      write("请梳理项目入口和主要模块，说明它们如何协作。");
+                      input.current?.focus();
+                    }}
+                  >
+                    <Telescope />
+                    <b>探索项目</b>
+                    <small>梳理代码结构</small>
+                    <ArrowUpRight />
+                  </button>
+                  <button type="button" onClick={() => edit(true)}>
+                    <Boxes />
+                    <b>{profiles.length ? "管理智能体" : "连接智能体"}</b>
+                    <small>模型与分工</small>
+                    <ArrowUpRight />
+                  </button>
+                </div>
               </div>
             )}
             {chat?.turns.map((t) => (
@@ -620,34 +770,46 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                   </small>
                 </div>
                 <div className="answer">
-                  {t.steps.map((s, i) => (
-                    <div key={`${s.phase}-${s.task ?? ""}-${s.profile}-${s.reason ?? ""}`} className="activity">
-                      {s.state ? (
-                        s.state === "failed" || (s.state === "running" && t.error) ? (
-                          <X />
-                        ) : s.state === "running" ? (
-                          <CircleDashed className="spin" />
-                        ) : (
-                          <CircleCheck />
-                        )
-                      ) : i === t.steps.length - 1 && !t.answer ? (
-                        t.error ? (
-                          <X />
-                        ) : (
-                          <CircleDashed className="spin" />
-                        )
-                      ) : (
-                        <CircleCheck />
-                      )}
-                      {s.state
-                        ? `任务 ${s.task} · ${batchStates[s.state]}`
-                        : s.resumed
-                          ? "续接原生会话"
-                          : actions[s.phase]}
-                      <small>{s.profile}</small>
-                      {s.reason && <p>{s.reason}</p>}
+                  {t.steps.length > 0 && (
+                    <div className="timeline">
+                      {t.steps.map((s, i) => (
+                        <div
+                          key={`${s.phase}-${s.task ?? ""}-${s.profile}-${s.reason ?? ""}`}
+                          className="activity"
+                          data-live={
+                            running === t.id &&
+                            !t.answer &&
+                            (s.state ? s.state === "running" : i === t.steps.length - 1)
+                          }
+                        >
+                          {s.state ? (
+                            s.state === "failed" || (s.state === "running" && t.error) ? (
+                              <X />
+                            ) : s.state === "running" ? (
+                              <CircleDashed className="spin" />
+                            ) : (
+                              <CircleCheck />
+                            )
+                          ) : i === t.steps.length - 1 && !t.answer ? (
+                            t.error ? (
+                              <X />
+                            ) : (
+                              <CircleDashed className="spin" />
+                            )
+                          ) : (
+                            <CircleCheck />
+                          )}
+                          {s.state
+                            ? `任务 ${s.task} · ${batchStates[s.state]}`
+                            : s.resumed
+                              ? "续接原生会话"
+                              : actions[s.phase]}
+                          <small>{s.profile}</small>
+                          {s.reason && <p>{s.reason}</p>}
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
                   {running === t.id && live && <div className="reply streaming">{live}</div>}
                   {t.route && <Basis route={t.route} />}
                   {t.answer && (
@@ -773,11 +935,35 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                               <button type="button" disabled={!!running || deciding} onClick={() => resolve(t, false)}>
                                 放弃
                               </button>
+                              <button type="button" disabled={!!running || deciding} onClick={() => park(t, "shelve")}>
+                                暂存到本机（含明文源码）
+                              </button>
                             </div>
                           </div>
                         ) : (
                           <div className="patch">
-                            <p className="verdict">{t.decision ?? "提案已过期，请重新生成"}</p>
+                            {t.parked ? (
+                              <div className="actions">
+                                <small>已暂存 · 本机明文</small>
+                                <button
+                                  className="primary"
+                                  type="button"
+                                  disabled={!!running || deciding || !!preview}
+                                  onClick={() => park(t, "restore_draft")}
+                                >
+                                  恢复审阅
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!!running || deciding}
+                                  onClick={() => park(t, "delete_draft")}
+                                >
+                                  删除暂存
+                                </button>
+                              </div>
+                            ) : (
+                              <p className="verdict">{t.decision ?? "提案已过期，请重新生成"}</p>
+                            )}
                             {undoId === t.id && (
                               <div className="actions">
                                 {confirmUndo === t.id ? (
@@ -861,9 +1047,29 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                       删除磁盘恢复点
                     </button>
                   )}
+                  {t.fallback && <div className="reply verdict">API 兜底 · {t.fallback}</div>}
                   {t.error && (
                     <div className="failure" role="alert">
                       {t.error}
+                      {retryable === t.id && settings.fallback && (
+                        <details className="fallback">
+                          <summary>
+                            使用 API 兜底 <ChevronDown />
+                          </summary>
+                          <p>{settings.fallback}</p>
+                          <small>
+                            仅发送上方这一条问题，不附加历史、文件或错误日志。网关可能转发至外部服务并计费。
+                          </small>
+                          <button
+                            className="primary"
+                            type="button"
+                            disabled={!!running || deciding}
+                            onClick={() => fallback(t)}
+                          >
+                            确认发送本轮问题
+                          </button>
+                        </details>
+                      )}
                       {t.id === resumeId && (
                         <button
                           type="button"
@@ -898,6 +1104,48 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
           </article>
         </div>
         <footer>
+          {activeChat && task && (
+            <button
+              type="button"
+              className="now"
+              onClick={() => {
+                if (chat !== activeChat) navigate(activeChat.id);
+                requestAnimationFrame(() => {
+                  if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
+                });
+              }}
+            >
+              <i aria-hidden="true">
+                <b />
+                <b />
+                <b />
+                <b />
+                <b />
+              </i>
+              <b>
+                {stopping
+                  ? "正在停止"
+                  : remote
+                    ? "等待 API 兜底"
+                    : deciding
+                      ? "写入与测试"
+                      : task.answer
+                        ? task.critique === "正在复核…"
+                          ? "独立复核"
+                          : "副本测试与返工"
+                        : phase
+                          ? actions[phase.phase]
+                          : task.text === "/status"
+                            ? "读取 Git 状态"
+                            : "准备中"}
+              </b>
+              <span>
+                {activeChat !== chat ? task.text : remote ? settings.fallback : task.answer ? "" : phase?.profile}
+              </span>
+              <Elapsed key={running} />
+              <ArrowUpRight />
+            </button>
+          )}
           {warning && <p role="alert">{warning}</p>}
           <div className="composer">
             {path !== null && (
@@ -912,6 +1160,14 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                     setPath(e.target.value);
                   }}
                   placeholder="每行一个 Git 已跟踪的相对路径，最多 8 个，例如 src/main.rs"
+                />
+                <FilePicker
+                  disabled={searching || !!running || deciding}
+                  value={path}
+                  change={(paths) => {
+                    warn("");
+                    setPath(paths);
+                  }}
                 />
                 {!path.trim() && (
                   <button

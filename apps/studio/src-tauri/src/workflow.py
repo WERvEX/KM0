@@ -10,7 +10,9 @@ data = json.loads(prompt.rsplit("Input: ", 1)[1])
 model = sys.argv[sys.argv.index("--model") + 1]
 if Path(sys.argv[0]).name == "codex":
     assert model == "planner" and "read-only" in sys.argv and "excluded" not in prompt
-    if prompt.startswith("Plan only"):
+    if data.get("question", "").endswith("fixture fail"):
+        print("invalid plan")
+    elif prompt.startswith("Plan only"):
         if data["request"] == "again":
             dev = next(p for p in data["profiles"] if p["profile"]["id"] == "dev")
             assert dev["project_feedback"][0]["kind"] == "edit"

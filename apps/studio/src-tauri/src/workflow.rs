@@ -60,8 +60,13 @@ async fn exercise() {
         .to_string(),
     )
     .unwrap();
+    use std::net::TcpListener;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let gateway = fallback::Gateway::fixture(&project, listener.local_addr().unwrap().port());
     let app = tauri::test::mock_app();
     app.manage(Desktop {
+        gateway: Some(Ok(gateway)),
+        failed_question: Default::default(),
         undo: Default::default(),
         memory: None,
         checkpoint: Default::default(),
@@ -74,6 +79,10 @@ async fn exercise() {
         active: Default::default(),
     });
     let state = || app.state::<Desktop>();
+    assert_eq!(
+        project_files(state()).await.unwrap(),
+        ["calc.py", "tests/test_calc.py"]
+    );
     let request = |id: &str, question: &str| Request {
         batch: false,
         resume: false,
@@ -83,6 +92,7 @@ async fn exercise() {
         id: id.into(),
         conversation: "thread".into(),
         question: question.into(),
+        plain: Some(question.into()),
         selected: None,
         edit_path: Some("calc.py".into()),
     };
@@ -92,25 +102,78 @@ async fn exercise() {
     q.edit_path = None;
     let answer = chat(state(), q, channel()).await.unwrap();
     assert_eq!(answer.answer, "reviewed answer");
-    let draft = chat(state(), request("a", "fix"), channel()).await.unwrap();
+    let retry = |text: &str| fallback::fallback_answer(state(), "retry".into(), text.into());
+    assert!(retry("fixture fail").await.is_err());
+    let mut broken = request("retry", "fixture fail");
+    broken.edit_path = None;
+    broken.native = false;
+    broken.question =
+        "Earlier conversation (context only): PRIVATE\nCurrent question: fixture fail".into();
+    assert!(chat(state(), broken, channel()).await.is_err());
+    assert!(retry("different").await.is_err());
+    let server = std::thread::spawn(move || {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(&stream);
+        let mut len = 0;
+        loop {
+            let mut line = String::new();
+            assert!(reader.read_line(&mut line).unwrap() > 0);
+            if line == "\r\n" {
+                break;
+            }
+            if let Some(v) = line.to_lowercase().strip_prefix("content-length: ") {
+                len = v.trim().parse().unwrap();
+            }
+        }
+        let mut body = vec![0; len];
+        reader.read_exact(&mut body).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+            json!({"model":"backup","stream":false,"messages":[{"role":"user","content":"fixture fail"}]})
+        );
+        let response = r#"{"choices":[{"message":{"content":"backup reply"}}]}"#;
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{response}",
+            response.len()
+        )
+        .unwrap();
+    });
+    assert_eq!(retry("fixture fail").await.unwrap(), "backup reply");
+    server.join().unwrap();
+    assert!(retry("fixture fail").await.is_err());
+    let draft = chat(state(), request("101", "fix"), channel())
+        .await
+        .unwrap();
     assert_eq!(draft.author.as_deref(), Some("dev"));
     assert!(draft.verdict.unwrap().contains("reject"));
     assert!(chat(state(), request("b", "fix"), channel()).await.is_err());
+    assert!(drafts::shelve(state(), "101".into(), 1).is_err());
+    drafts::shelve(state(), "101".into(), 0).unwrap();
+    assert!(state().proposal.lock().unwrap().is_none());
+    let reopen = || drafts::restore_draft(state(), "101".into(), "fix".into(), "calc.py".into());
+    fs::write(&path, "value = 3\n").unwrap();
+    assert!(reopen().await.is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "value = 3\n");
+    fs::write(&path, "value = 0\n").unwrap();
+    reopen().await.unwrap();
+    assert!(reopen().await.is_err());
     let test = Check::Unittest;
-    let failed = trial(state(), "a".into(), 0, test, true).await.unwrap();
+    let failed = trial(state(), "101".into(), 0, test, true).await.unwrap();
     assert!(failed.report.failed());
     assert!(failed.revised.unwrap().verdict.unwrap().contains("accept"));
-    assert!(decide(state(), "a".into(), true, 0, None).await.is_err());
-    let passed = trial(state(), "a".into(), 1, test, false).await.unwrap();
+    assert!(decide(state(), "101".into(), true, 0, None).await.is_err());
+    let passed = trial(state(), "101".into(), 1, test, false).await.unwrap();
     assert!(passed.report.status.contains("检测到通过"));
     assert_eq!(fs::read_to_string(&path).unwrap(), "value = 0\n");
-    let written = decide(state(), "a".into(), true, 1, Some(test))
+    let written = decide(state(), "101".into(), true, 1, Some(test))
         .await
         .unwrap();
     assert!(written.report.unwrap().status.contains("检测到通过"));
     assert_eq!(fs::read_to_string(&path).unwrap(), "value = 42\n");
     assert!(undo_write(state(), "b".into()).await.is_err());
-    undo_write(state(), "a".into()).await.unwrap();
+    undo_write(state(), "101".into()).await.unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), "value = 0\n");
     let mut next = request("b", "again");
     next.votes =

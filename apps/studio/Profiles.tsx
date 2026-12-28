@@ -5,6 +5,8 @@ import { useState } from "react";
 type Profile = { prior?: number; agent: "codex" | "claude"; model: string; strengths: string; enabled: boolean };
 type Config = { primary: string; profiles: Record<string, Profile> };
 export type Settings = {
+  fallback: string | null;
+  fallback_error: string | null;
   runner: boolean;
   memory: boolean;
   destination: string | null;
@@ -92,6 +94,8 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
     <>
       <p>只启用你已安装、已登录的本机 CLI。使用其现有账户和计费设置。模型 ID 请与 CLI 保持一致。</p>
       <Diagnostics />
+      {settings.fallback && <p>问答失败后可手动使用 API 兜底 · {settings.fallback}</p>}
+      {settings.fallback_error && <p role="alert">{settings.fallback_error}</p>}
       <fieldset disabled={busy || settings.external}>
         {profiles.map(([id, p]) => (
           <div key={id} className="profile">

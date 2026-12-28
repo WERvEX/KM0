@@ -12,11 +12,11 @@ use std::{
     process::Command,
     time::Duration,
 };
-pub use trial::suggest;
+pub use trial::{list_files, suggest};
 
 const MAX: usize = 64 * 1024;
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 struct File {
     name: String,
     original: String,
@@ -210,6 +210,45 @@ impl Target {
             replacements,
             changes,
             summary: candidate.summary,
+        })
+    }
+}
+
+/// A saved draft is data only. Reopen paths supplied by the conversation,
+/// compare every original and regenerate diffs with the usual proposal checks.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedProposal {
+    project: PathBuf,
+    files: Vec<File>,
+    replacements: Vec<Option<String>>,
+}
+impl Proposal {
+    pub fn save(&self) -> SavedProposal {
+        SavedProposal {
+            project: self.target.project.clone(),
+            files: self.target.files.clone(),
+            replacements: self.replacements.clone(),
+        }
+    }
+}
+impl SavedProposal {
+    pub fn restore(self, target: Target) -> Result<Proposal> {
+        if self.project != target.project
+            || self.files != target.files
+            || self.replacements.len() != target.files.len()
+        {
+            return Err("项目、文件范围或内容已变化，不能恢复提案".into());
+        }
+        let changes = self
+            .replacements
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, value)| value.map(|content| Replacement { index, content }))
+            .collect();
+        target.build(Candidate {
+            changes,
+            summary: "已恢复提案，请重新审阅差异".into(),
         })
     }
 }

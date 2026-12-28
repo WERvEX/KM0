@@ -605,7 +605,7 @@ fieldset {
   background: #fff1f1;
   color: #8c3535;
 }
-.native .composer label {
+.native .composer > .bar :where(label) {
   max-width: 54%;
 }
 .native .composer select {
@@ -826,4 +826,484 @@ fieldset {
 .native .tool-check details summary {
   cursor: pointer;
   color: #10654f;
+}
+
+/* Studio desktop */
+.native {
+  --line: #e2e7f1;
+  --green: #345ee0;
+  --muted: #64708a;
+  color: #17233f;
+  background: #fafbff;
+}
+.native aside {
+  background:
+    radial-gradient(240px 310px at 0 0, #243960, transparent), linear-gradient(169deg, #151f38, #101629 80%, #191e3c);
+  border: 0;
+  color: #dce6fb;
+  --muted: #99aacf;
+}
+.native aside button:hover {
+  background: #ffffff13;
+}
+.native aside .new {
+  background: #ffffff10;
+  border-color: #ffffff21;
+  color: white;
+}
+.native .brand {
+  color: white;
+}
+.native .brand small {
+  border-color: #ffffff30;
+  color: #b4caff;
+}
+.native .brand rect,
+.native .identity rect {
+  fill: #4875fa;
+}
+.native aside .count {
+  background: #293c62;
+  color: #8eeddd;
+}
+.native aside .workspace-title button {
+  color: #9ddcfc;
+}
+.native .project {
+  color: white;
+}
+.native aside .bottom {
+  border-color: #ffffff17;
+}
+.native .bottom svg {
+  color: #67e7d3;
+}
+.native .brand ~ nav button {
+  padding: 10px 12px;
+  margin: 3px 0;
+  color: #bbc8e5;
+}
+.native .brand ~ nav button.chosen {
+  background: linear-gradient(106deg, #365390, #323d72);
+  color: white;
+  box-shadow: inset 3px 0 #66e0dc;
+}
+.native aside nav > small:only-child {
+  display: block;
+  text-align: center;
+  margin-top: 16px;
+}
+.native .brand ~ nav button svg {
+  width: 15px;
+}
+.filter {
+  background: #0002;
+  border: 1px solid #ffffff18;
+  margin: 22px 0 5px;
+  color: #9dacca;
+}
+.filter:focus-within {
+  border-color: #74a0ef;
+}
+.filter input {
+  background: none;
+  border: 0;
+  outline: 0;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  width: 100%;
+}
+.filter input::placeholder {
+  color: #95a4bf;
+}
+.native header {
+  background: #ffffffb0;
+}
+.native header .pill {
+  background: #edf2fd;
+  color: #435782;
+  gap: 6px;
+  border-radius: 20px;
+  padding: 5px 12px;
+}
+.native main {
+  background: linear-gradient(#ffffff, #f8faff);
+}
+.native main.welcome {
+  background:
+    radial-gradient(ellipse 51% 55% at 22% 26%, #d6fbfa99, transparent),
+    radial-gradient(ellipse 60% 52% at 80% 40%, #e2dcff99, transparent),
+    linear-gradient(180deg, #f6faff, #fff 82%, #f6f9ff);
+}
+.welcome .scroll {
+  display: flex;
+  flex-direction: column;
+}
+.welcome article {
+  flex: none;
+  margin: auto;
+  padding: 14px 0 28px;
+}
+.landing {
+  text-align: center;
+  animation: enter 0.45s;
+}
+.pulse-art {
+  display: block;
+  width: min(100%, 630px);
+  height: clamp(85px, 19vh, 176px);
+  margin: auto;
+  overflow: visible;
+}
+.pulse-art g {
+  transform-origin: center;
+  animation: wave 5.2s ease-in-out alternate infinite;
+}
+.pulse-art g:nth-of-type(2) {
+  animation-delay: -4s;
+  animation-duration: 6.1s;
+}
+.pulse-art g:nth-of-type(3) {
+  animation-delay: -2s;
+  animation-duration: 4.7s;
+}
+@keyframes wave {
+  from {
+    transform: translate(-12px, -3px) scale(0.93, 0.74) rotate(-3deg);
+  }
+  to {
+    transform: translate(14px, 5px) scale(1, 1.12) rotate(3deg);
+  }
+}
+.landing h1 {
+  font-size: clamp(23px, 3vw, 34px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.4;
+  margin: 6px auto;
+  overflow-wrap: anywhere;
+}
+.landing strong {
+  color: #3e62e1;
+  background: linear-gradient(110deg, #116bbb, #5c54e8);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.landing p {
+  color: #59698a;
+  margin: 10px 0 32px;
+  overflow-wrap: anywhere;
+}
+.launchers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: auto;
+  max-width: 650px;
+}
+.native main .launchers button {
+  position: relative;
+  background: #ffffffc9;
+  border: 1px solid #dae3f1;
+  box-shadow: 0 5px 14px #34478007;
+  border-radius: 17px;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 16px 18px;
+  animation: enter 0.42s backwards;
+  transition:
+    transform 0.25s,
+    box-shadow 0.25s,
+    border-color 0.25s;
+}
+.launchers button:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.launchers button:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.launchers button svg:first-child {
+  color: #126e71;
+  background: #dcf8f4;
+  border-radius: 10px;
+  padding: 7px;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 10px;
+}
+.launchers button:nth-child(2) svg:first-child {
+  color: #335cdc;
+  background: #e4ecff;
+}
+.launchers button:nth-child(3) svg:first-child {
+  color: #7846cc;
+  background: #efe6ff;
+}
+.native main .launchers button svg:last-child {
+  position: absolute;
+  top: 18px;
+  right: 14px;
+  color: #8795b3;
+  transition: transform 0.25s;
+}
+.native main .launchers button:enabled:hover {
+  transform: translateY(-4px);
+  background: white;
+  box-shadow: 0 10px 26px #3f62b917;
+  border-color: #b8c9fa;
+}
+.native main .launchers button:hover svg:last-child {
+  transform: translate(2px, -2px);
+  color: #3868ed;
+}
+.native .composer {
+  background: white;
+  box-shadow:
+    0 10px 34px #3e518511,
+    0 2px 6px #345da309;
+  border: 1px solid #d2dced;
+  border-radius: 22px;
+  transition:
+    box-shadow 0.3s,
+    border-color 0.3s;
+}
+.native .composer:focus-within {
+  border-color: #7393fa;
+  box-shadow:
+    0 0 0 4px #497eff0d,
+    0 12px 35px #4164c51a;
+}
+.native .composer textarea::placeholder {
+  color: #7d879b;
+}
+.native .bar label {
+  background: #f0f4fc;
+}
+.native .primary {
+  background: linear-gradient(115deg, #2b6ce9, #6153da);
+}
+.native .primary:hover {
+  filter: brightness(1.1);
+}
+.native .send:disabled {
+  background: #e5ebfa;
+  color: #526390;
+  opacity: 0.85;
+}
+.native .bubble {
+  background: #eaf0ff;
+  color: #183477;
+}
+.native .actions {
+  flex-wrap: wrap;
+}
+.timeline {
+  border: 1px solid var(--line);
+  padding: 8px 14px;
+  border-radius: 15px;
+  background: #ffffffd9;
+}
+.timeline .activity {
+  position: relative;
+  color: #374866;
+  padding: 8px 0;
+}
+.native .timeline .activity > svg {
+  color: #13867b;
+}
+.timeline .activity[data-live="true"] {
+  color: #345ee0;
+  background: linear-gradient(100deg, transparent, #e7f0ff, transparent);
+  background-size: 200% 100%;
+  animation: sweep 2.5s infinite linear;
+}
+.timeline .activity:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 29px;
+  bottom: -7px;
+  left: 8px;
+  width: 1px;
+  background: #c4d4ed;
+}
+.timeline .activity p {
+  font-size: 13px;
+}
+.native .reply,
+.native .patch,
+.native .trial {
+  animation: enter 0.27s;
+}
+.now {
+  width: 100%;
+  margin-bottom: 8px;
+  color: #284792;
+  background: linear-gradient(100deg, #ddf7fa, #e6ecff, #f0e9ff, #ddf7fa);
+  background-size: 200% 100%;
+  animation: sweep 5s linear infinite;
+  font-size: 13px;
+  padding: 9px 14px;
+  border-radius: 12px;
+}
+.native .now span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  color: #53608e;
+}
+.now time {
+  font-variant-numeric: tabular-nums;
+}
+.now i {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+  align-items: center;
+}
+.now i b {
+  background: #4167dc;
+  width: 3px;
+  height: 14px;
+  border-radius: 3px;
+  animation: level 0.7s ease-in-out infinite alternate;
+}
+.now i b:nth-child(2n) {
+  animation-delay: -0.45s;
+}
+.now i b:nth-child(3n) {
+  animation-delay: -0.2s;
+}
+@keyframes sweep {
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes level {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1.25);
+  }
+}
+@media (max-height: 650px) {
+  .pulse-art {
+    height: 64px;
+  }
+  .landing p {
+    margin-bottom: 14px;
+  }
+  .native main .launchers button {
+    padding: 10px;
+  }
+  .native footer {
+    max-height: 56vh;
+    overflow: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root *::after {
+    animation: none;
+    transition: none;
+  }
+}
+
+.picker input[type="search"] {
+  font: inherit;
+  background: transparent;
+  outline: none;
+  width: 100%;
+  border: none;
+}
+.picker > label:focus-within {
+  box-shadow: 0 0 0 2px #80a7ef;
+}
+.choices {
+  margin: 10px 0;
+  height: min(38vh, 320px);
+  overflow: auto;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.picker .choices label {
+  display: flex;
+  gap: 8px;
+  margin: 2px 0;
+  background: none;
+  cursor: pointer;
+}
+.picker .choices label:hover,
+.picker .choices label:has(:checked) {
+  background: #eff4ff;
+}
+.choices input {
+  accent-color: #3a64e4;
+}
+.picker .actions {
+  margin-bottom: 0;
+}
+.fallback {
+  padding: 10px 16px;
+  color: #374866;
+  background: white;
+}
+.fallback .primary {
+  margin-top: 10px;
+}
+
+.native:has(dialog[open]) .pulse-art g {
+  animation-play-state: paused;
+}
+.native .file-entry {
+  flex-wrap: wrap;
+}
+.native .file-entry textarea {
+  min-width: 150px;
+}
+.native main .scroll {
+  min-height: 0;
+}
+.native footer {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+@media (min-height: 700px) {
+  .native footer:not(:has(.file-entry, [role="alert"])) {
+    overflow: visible;
+  }
+}
+.native main > footer {
+  padding-inline: 6px;
+}
+.native .timeline .activity:has(.lucide-x) > svg {
+  color: #a7313c;
+}
+.native .timeline .activity[data-live="true"] svg {
+  color: #3260da;
+}
+@media (max-height: 540px) {
+  .native main > header {
+    height: 44px;
+  }
+  .native .composer > textarea {
+    height: 36px;
+  }
+  .native main > footer {
+    padding-block: 6px;
+  }
+  .native .composer {
+    padding: 9px;
+  }
+  .native .note {
+    margin-top: 4px;
+  }
+  .landing h1 {
+    font-size: 21px;
+  }
+  .native main .launchers button svg:first-child {
+    margin-bottom: 0;
+  }
 }

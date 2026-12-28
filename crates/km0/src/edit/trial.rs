@@ -47,6 +47,18 @@ fn regular(root: &Path, name: &str) -> Result<fs::Metadata> {
     Ok(meta)
 }
 
+pub fn list_files(project: &Path) -> Result<Vec<String>> {
+    Ok(tracked(project)?
+        .into_iter()
+        .filter(|name| {
+            name.trim() == name
+                && !name.contains(['\\', ':'])
+                && !name.chars().any(char::is_control)
+                && !name.split('/').any(|s| s.starts_with('.'))
+        })
+        .collect())
+}
+
 pub fn suggest(project: &Path, request: &str) -> Result<Vec<String>> {
     let root = project.canonicalize()?;
     if request.len() > 16 * 1024 {
