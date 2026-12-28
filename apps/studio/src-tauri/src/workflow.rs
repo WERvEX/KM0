@@ -88,6 +88,7 @@ async fn exercise() {
         batch: false,
         local_batch: false,
         replan: false,
+        auto_checkpoint: false,
         resume: false,
         native: true,
         votes: vec![],
@@ -203,12 +204,16 @@ async fn exercise() {
         batch: true,
         local_batch: true,
         replan: resume,
+        auto_checkpoint: !resume,
         resume,
         edit_path: Some("calc.py\ntests/test_calc.py".into()),
         ..request("303", "batch")
     };
     assert!(chat(state(), group(false), channel()).await.is_err());
-    checkpoints::checkpoint_file(state(), "303".into(), true).unwrap();
+    let saved: serde_json::Value =
+        serde_json::from_slice(&checkpoints::read(&root.join("sessions"), "303").unwrap()).unwrap();
+    assert_eq!(saved["results"][0][0], "updated");
+    assert!(saved["results"][1].is_null());
     state().checkpoint.lock().unwrap().take();
     fs::write(root.join("resume-ok"), "").unwrap();
     let recovered = chat(state(), group(true), channel()).await.unwrap();

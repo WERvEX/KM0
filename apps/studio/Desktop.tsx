@@ -235,6 +235,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   const modal = useRef<HTMLDialogElement>(null);
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const checkpointConsent = useRef<HTMLInputElement>(null);
   const config = settings.config;
   const profiles = Object.entries(config?.profiles ?? {}).filter(([, p]) => p.enabled);
   const chat = threads.find((t) => t.id === current);
@@ -512,6 +513,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     }
     if (retry && (preview || (!retry.saved && retry.id !== resumeId))) return;
     const grouped = !!retry || batch;
+    const autoCheckpoint = !retry && batch && !!checkpointConsent.current?.checked;
     if (!retry && batch && (path?.split("\n").filter((p) => p.trim()).length ?? 0) < 2) {
       warn("分组至少需要两份可独立修改的文件");
       return;
@@ -561,12 +563,18 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       setNativeTools(false);
       setPath(null);
     }
-    const events = new Channel<Stage | { phase: "attemptfailed"; route: Routing } | { phase: "delta"; text: string }>();
+    const events = new Channel<
+      Stage | { phase: "checkpoint" } | { phase: "attemptfailed"; route: Routing } | { phase: "delta"; text: string }
+    >();
     let partial = "";
     let frame = 0;
     let closed = false;
     events.onmessage = (s) => {
       if (closed) return;
+      if (s.phase === "checkpoint") {
+        update(id, (t) => ({ ...t, saved: true }));
+        return;
+      }
       if (s.phase === "attemptfailed") {
         update(id, (t) => ({ ...t, route: s.route, finishedAt: Date.now() }));
         return;
@@ -602,6 +610,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         localBatch: turn.localBatch,
         resume: !!retry,
         replan,
+        autoCheckpoint,
         editPath: turn.path ?? null,
         operation: turn.operation,
         native: grouped || (sendingFile && native),
@@ -630,7 +639,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
         route: Routing | null;
       }>("chat", { request, events });
       if (grouped) setResumeId("");
-      if (retry?.saved) await checkpointFile(id, false);
+      if (retry?.saved || autoCheckpoint) await checkpointFile(id, false);
       if (changes.length) {
         selectCheck("");
         setTrial(undefined);
@@ -1105,7 +1114,8 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                         ))}
                     </>
                   )}
-                  {t.saved && (
+                  {t.saved && running === t.id && <small role="status">已保存本机恢复点 · 含明文源码</small>}
+                  {t.saved && running !== t.id && (
                     <button type="button" disabled={!!running || deciding} onClick={() => checkpointFile(t.id, false)}>
                       删除磁盘恢复点
                     </button>
@@ -1325,6 +1335,12 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                     ? "指定配置编辑副本。"
                     : "主模型可分派给任一已启用配置并复核差异，最多调用 3 次。"}
                 CLI 可能读取本机文件或运行命令。仅在可信环境中使用。
+                {batch && (
+                  <label className="checkpoint-consent">
+                    <input type="checkbox" ref={checkpointConsent} />
+                    本次自动保存恢复点（含明文源码，生成提案后删除）
+                  </label>
+                )}
               </div>
             )}
             <textarea

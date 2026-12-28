@@ -157,6 +157,8 @@ struct Request {
     local_batch: bool,
     #[serde(default)]
     replan: bool,
+    #[serde(default)]
+    auto_checkpoint: bool,
     resume: bool,
     native: bool,
     votes: Vec<routing::Vote>,
@@ -298,7 +300,14 @@ impl Request {
                         });
                         batch.replan(config, &self.votes, flag)?;
                     }
-                    batch.execute(script, config, flag, progress)
+                    batch.execute(script, config, flag, progress, |current| {
+                        if self.auto_checkpoint {
+                            let file = checkpoints::path(root, &self.id)?;
+                            checkpoints::write(&file, &current.snapshot(&self.id)?)?;
+                            progress(Stage::Checkpoint);
+                        }
+                        Ok(())
+                    })
                 })();
                 *checkpoint.lock().unwrap() = Some((self.id.clone(), batch));
                 result?
@@ -529,6 +538,10 @@ async fn chat(
     request: Request,
     events: Channel<Stage>,
 ) -> Result<Reply, String> {
+    if request.auto_checkpoint && (!request.batch || request.edit_path.is_none() || request.resume)
+    {
+        return Err("自动恢复点仅供新分组任务使用".into());
+    }
     if request.replan && !(request.resume && request.batch && request.edit_path.is_some()) {
         return Err("只能重新分派分组任务的未完成部分".into());
     }

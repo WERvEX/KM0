@@ -1611,7 +1611,7 @@ dependencies = [
 
 [[package]]
 name = "km0-studio"
-version = "2.0.0-preview.18"
+version = "2.0.0-preview.19"
 dependencies = [
  "gtk",
  "km0",

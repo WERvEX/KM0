@@ -90,6 +90,7 @@ impl Config {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "phase", rename_all = "lowercase")]
 pub enum Stage {
+    Checkpoint,
     AttemptFailed {
         route: Box<routing::Route>,
     },

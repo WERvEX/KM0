@@ -49,11 +49,19 @@ try {
           case "download_update":
           case "install_update":
             return;
+          case "checkpoint_file":
+            window.deleted = !args.save;
+            return;
           case "resumable":
             return true;
           case "chat": {
             window.request = args.request;
-            if (!args.request.resume) throw Error("fixture interruption");
+            if (!args.request.resume) {
+              if (args.request.autoCheckpoint) args.events.onmessage({ phase: "checkpoint" });
+              args.events.onmessage({ phase: "batch", task: 1, state: "done", profile: "lead" });
+              args.events.onmessage({ phase: "batch", task: 2, state: "failed", profile: "lead" });
+              throw Error("fixture interruption");
+            }
             for (const [task, state] of [
               [1, "running"],
               [2, "running"],
@@ -106,12 +114,22 @@ try {
   await page.getByLabel("文件路径").fill("a.py\nb.py");
   await click("原生编辑");
   await click("动态分组");
+  const consent = page.getByRole("checkbox", { name: /本次自动保存/ });
+  assert.equal(await consent.isChecked(), false);
+  await consent.check();
   await page.getByLabel("消息", { exact: true }).fill("batch");
   await page.getByLabel("消息", { exact: true }).press("Enter");
+  await page.getByText("删除磁盘恢复点").waitFor();
+  const colors = await page
+    .locator(".dispatch span")
+    .evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).backgroundColor));
+  assert.notEqual(colors[0], colors[1]);
   await page.getByText("调整未完成任务").click();
   await click("重新分派并继续");
   await page.getByText("reviewed", { exact: true }).waitFor();
   const req = await page.evaluate(() => window.request);
+  assert(await page.evaluate(() => window.deleted));
+  assert(!req.autoCheckpoint);
   assert(req.resume && req.replan && req.batch && req.localBatch && req.native);
   assert.equal(await page.locator(".dispatch [data-state=done]").count(), 2);
   assert.deepEqual(errors, []);

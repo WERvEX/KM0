@@ -271,6 +271,7 @@ impl Batch {
         config: &Config,
         cancel: &AtomicBool,
         progress: impl Fn(Stage),
+        checkpoint: impl Fn(&Self) -> Result<()>,
     ) -> Result<Proposal> {
         if self.config != serde_json::to_vec(config)? {
             return Err("智能体配置已变化，请重新规划".into());
@@ -290,6 +291,7 @@ impl Batch {
             })
         };
         self.check(cancel)?;
+        checkpoint(self)?;
         for (i, result) in self.results.iter().enumerate() {
             if result.is_some() {
                 stage(self, i, "reused")
@@ -356,7 +358,10 @@ impl Batch {
                 match result {
                     Ok(p) => {
                         self.results[i] = Some(p);
-                        stage(self, i, "done")
+                        stage(self, i, "done");
+                        if let Err(e) = checkpoint(self) {
+                            errors.push(format!("保存恢复点失败：{e}"))
+                        }
                     }
                     Err(e) => {
                         stage(self, i, "failed");

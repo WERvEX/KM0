@@ -64,7 +64,9 @@ fi
         &cancel,
     )
     .unwrap();
-    let result = batch.execute(None, &cfg, &cancel, |_| {}).unwrap();
+    let result = batch
+        .execute(None, &cfg, &cancel, |_| {}, |_| Ok(()))
+        .unwrap();
     for name in &names {
         assert_eq!(fs::read_to_string(name).unwrap(), "old");
     }

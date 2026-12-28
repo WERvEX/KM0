@@ -1373,3 +1373,19 @@ fieldset {
   min-height: 90px;
   font: 13px monospace;
 }
+.checkpoint-consent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-weight: 550;
+}
+.native .failure details {
+  padding: 8px 12px;
+  color: #425678;
+  background: #f5f8ff;
+}
+.native .failure details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
