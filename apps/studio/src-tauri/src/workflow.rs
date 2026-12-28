@@ -198,6 +198,24 @@ async fn exercise() {
         .await
         .unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), "value = 0\n");
+    let group = |resume| Request {
+        batch: true,
+        local_batch: true,
+        resume,
+        edit_path: Some("calc.py\ntests/test_calc.py".into()),
+        ..request("303", "batch")
+    };
+    assert!(chat(state(), group(false), channel()).await.is_err());
+    checkpoints::checkpoint_file(state(), "303".into(), true).unwrap();
+    state().checkpoint.lock().unwrap().take();
+    fs::write(root.join("resume-ok"), "").unwrap();
+    let recovered = chat(state(), group(true), channel()).await.unwrap();
+    assert_eq!(recovered.changes.len(), 2);
+    decide(state(), "303".into(), false, Operation::Edit, 0, None)
+        .await
+        .unwrap();
+    checkpoints::checkpoint_file(state(), "303".into(), false).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), "value = 0\n");
     let mut new = request("201", "add helper");
     new.operation = Operation::Create;
     new.edit_path = Some("helper.py".into());

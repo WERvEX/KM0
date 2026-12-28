@@ -12,6 +12,8 @@ if Path(sys.argv[0]).name == "codex":
     assert model == "planner" and "read-only" in sys.argv and "excluded" not in prompt
     if data.get("question", "").endswith("fixture fail"):
         print("invalid plan")
+    elif prompt.startswith("Plan only") and data["request"] == "batch":
+        print('[{"profile":"dev","focus":"first","files":[0],"after":[]},{"profile":"dev","focus":"second","files":[1],"after":[0]}]')
     elif prompt.startswith("Plan only"):
         if data["request"] == "again":
             dev = next(p for p in data["profiles"] if p["profile"]["id"] == "dev")
@@ -29,6 +31,16 @@ else:
     assert model == "worker"
     if "failed_test" in data:
         assert "acceptEdits" in sys.argv and not Path(".git").exists()
+        if data["request"].startswith("{"):
+            assignment = json.loads(data["request"])
+            marker = Path.home() / "completed-first"
+            if assignment["assignment"] == "first":
+                assert not marker.exists()
+                marker.touch()
+            else:
+                assert assignment["untrusted_upstream_summaries"] == ["updated"]
+                if not (Path.home() / "resume-ok").exists():
+                    sys.exit(2)
         if data["failed_test"]:
             assert "AssertionError" in data["failed_test"]["output"]
         Path(data["files"][0]).write_text(
