@@ -1,5 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import {
+  Archive,
+  ArchiveRestore,
   ArrowUp,
   ArrowUpRight,
   Boxes,
@@ -18,9 +20,10 @@ import {
   Square,
   SquarePen,
   Telescope,
+  Trash2,
   X,
 } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { FilePicker } from "./FilePicker";
 import { Mark } from "./Mark";
 import { Profiles, type Settings } from "./Profiles";
@@ -136,7 +139,7 @@ type Turn = {
 };
 type Change = { operation: Operation; name: string; diff: string };
 type Report = { command: string; status: string; elapsed_ms: number; exit_code: number | null; tail: string };
-type Thread = { id: string; turns: Turn[]; agent?: string };
+type Thread = { archived?: boolean; id: string; turns: Turn[]; agent?: string };
 const FileDiff = memo(function FileDiff({ change, first }: { change: Change; first: boolean }) {
   const diff = change.diff.split("\n").slice(2).join("\n");
   const added = diff.match(/^\+/gm)?.length ?? 0;
@@ -162,15 +165,39 @@ const FileDiff = memo(function FileDiff({ change, first }: { change: Change; fir
     </details>
   );
 });
-function restore(key: string): Thread[] {
+function restore(key: string): { threads: Thread[]; raw?: string | null } {
   try {
-    const threads = JSON.parse(localStorage.getItem(key) ?? "[]") as Thread[];
-    return threads.map((t) => ({
-      ...t,
-      turns: t.turns.map((r) => (r.answer || r.error ? r : { ...r, error: "上次运行中断，未自动重试" })),
-    }));
+    const raw = localStorage.getItem(key);
+    const threads = JSON.parse(raw ?? "[]") as Thread[];
+    const ids = new Set<string>();
+    for (const t of threads) {
+      if (
+        !t.id ||
+        typeof t.id !== "string" ||
+        ids.has(t.id) ||
+        !Array.isArray(t.turns) ||
+        t.turns.some((r) => typeof r.text !== "string" || !Array.isArray(r.steps))
+      )
+        throw new Error();
+      ids.add(t.id);
+    }
+    return {
+      raw,
+      threads: threads.map((t) => ({
+        ...t,
+        turns: t.turns.map((r) =>
+          r.answer || r.error
+            ? r
+            : {
+                ...r,
+                error: "上次运行中断，未自动重试",
+                steps: r.steps.map((s) => (s.state === "running" ? { ...s, state: "failed" as const } : s)),
+              },
+        ),
+      })),
+    };
   } catch {
-    return [];
+    return { threads: [] };
   }
 }
 
@@ -194,8 +221,15 @@ export function Desktop() {
 
 function Workspace({ settings, save }: { settings: Settings; save: (s: Settings) => void }) {
   const key = `km0:native:1:${settings.project}`;
-  const [threads, set] = useState(() => restore(key));
-  const [current, open] = useState(threads[0]?.id ?? "");
+  const [initial] = useState(() => restore(key));
+  const lastStored = useRef(initial.raw);
+  const [threads, set] = useState(initial.threads);
+  const [storageWarning, storageError] = useState(
+    initial.raw === undefined ? "无法读取原对话。本窗口暂停保存，避免覆盖已有记录。" : "",
+  );
+  const [archived, viewArchive] = useState(false);
+  const [current, open] = useState(() => threads.find((t) => !t.archived)?.id ?? "");
+  const removeDialog = useRef<HTMLDialogElement>(null);
   const [runner, setRunner] = useState(false);
   const [resumeId, setResumeId] = useState("");
   const [native, setNativeTools] = useState(false);
@@ -221,7 +255,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   const [running, run] = useState("");
   const [stopping, stop] = useState(false);
   const preferred = (t?: Thread) => (t?.agent && settings.config?.profiles[t.agent]?.enabled ? t.agent : "");
-  const [selected, pick] = useState(() => preferred(threads[0]));
+  const [selected, pick] = useState(() => preferred(threads.find((t) => t.id === current)));
   const [wide, toggle] = useState(window.innerWidth > 760);
   const [editing, edit] = useState(false);
   const [warning, warn] = useState("");
@@ -243,13 +277,22 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   const task = activeChat?.turns.find((t) => t.id === running);
   const workers = task?.steps.filter((s) => s.state === "running") ?? [];
   const phase = workers.at(-1) ?? task?.steps.at(-1);
+  const folders = threads.filter((c) => !!c.archived === archived);
   const visible = filter.trim()
-    ? threads.filter((c) =>
+    ? folders.filter((c) =>
         c.turns.some((t) =>
           [t.text, t.path, t.answer].some((v) => v?.toLowerCase().includes(filter.trim().toLowerCase())),
         ),
       )
-    : threads;
+    : folders;
+  const protectedChat = !!(
+    running ||
+    deciding ||
+    searching ||
+    draft ||
+    path !== null ||
+    chat?.turns.some((t) => t.id === preview?.id || t.id === undoId || t.id === resumeId || t.parked || t.saved)
+  );
   const project = settings.project.split(/[\\/]/).at(-1) || settings.project;
   const nativeSession = path === null && !!selected;
   const [team, allowTeam] = useState(false);
@@ -270,6 +313,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     return () => narrow.removeEventListener("change", resize);
   }, []);
   function navigate(id: string) {
+    viewArchive(!!threads.find((t) => t.id === id)?.archived);
     if (current === id) {
       if (window.innerWidth <= 760) toggle(false);
       input.current?.focus();
@@ -302,13 +346,43 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
   function update(id: string, patch: (t: Turn) => Turn) {
     set((list) => list.map((c) => ({ ...c, turns: c.turns.map((t) => (t.id === id ? patch(t) : t)) })));
   }
+  const saveHistory = useCallback(
+    (next: Thread[]) => {
+      if (lastStored.current === undefined) return false;
+      try {
+        const raw = JSON.stringify(next);
+        const stored = localStorage.getItem(key);
+        if (stored !== lastStored.current && stored !== raw) {
+          storageError("其他窗口已更改对话。本窗口暂停保存，请保留新内容后重新打开项目。");
+          return false;
+        }
+        if (stored !== raw) localStorage.setItem(key, raw);
+        lastStored.current = raw;
+        storageError("");
+        return true;
+      } catch {
+        storageError("无法保存对话，请检查本地存储空间。");
+        return false;
+      }
+    },
+    [key],
+  );
+  function organize(action: "archive" | "restore" | "remove") {
+    if (!chat || protectedChat || (action === "remove" && !chat.archived)) return;
+    const next =
+      action === "remove"
+        ? threads.filter((t) => t.id !== chat.id)
+        : threads.map((t) => (t.id === chat.id ? { ...t, archived: action === "archive" } : t));
+    if (!saveHistory(next)) return;
+    set(next);
+    filterBy("");
+    removeDialog.current?.close();
+    if (action === "restore") viewArchive(false);
+    else navigate("");
+  }
   useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(threads));
-    } catch {
-      warn("本地存储已满，新对话可能无法保存。");
-    }
-  }, [threads, key]);
+    if (threads !== initial.threads) saveHistory(threads);
+  }, [threads, initial, saveHistory]);
   useEffect(() => {
     if (editing) modal.current?.showModal();
     else modal.current?.close();
@@ -513,7 +587,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     }
     if (retry && (preview || (!retry.saved && retry.id !== resumeId))) return;
     const grouped = !!retry || batch;
-    const autoCheckpoint = !retry && batch && !!checkpointConsent.current?.checked;
+    const autoCheckpoint = !storageWarning && !retry && batch && !!checkpointConsent.current?.checked;
     if (!retry && batch && (path?.split("\n").filter((p) => p.trim()).length ?? 0) < 2) {
       warn("分组至少需要两份可独立修改的文件");
       return;
@@ -552,10 +626,13 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
       drafts.current.delete(current);
     }
     filterBy("");
+    viewArchive(false);
     offer("");
     if (retry) update(id, () => turn);
     else if (chat)
-      set((list) => list.map((c) => (c === chat ? { ...c, agent: selected, turns: [...c.turns, turn] } : c)));
+      set((list) =>
+        list.map((c) => (c === chat ? { ...c, archived: false, agent: selected, turns: [...c.turns, turn] } : c)),
+      );
     else {
       set((list) => [{ id, agent: selected, turns: [turn] }, ...list]);
       open(id);
@@ -716,8 +793,16 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
             onChange={(e) => filterBy(e.target.value)}
           />
         </label>
+        <div className="history-toggle">
+          <button type="button" aria-pressed={!archived} onClick={() => viewArchive(false)}>
+            对话
+          </button>
+          <button type="button" aria-pressed={archived} onClick={() => viewArchive(true)}>
+            归档 {threads.filter((t) => t.archived).length}
+          </button>
+        </div>
         <nav>
-          {!visible.length && <small>{filter ? "没有匹配的对话" : "还没有对话"}</small>}
+          {!visible.length && <small>{filter ? "没有匹配的对话" : archived ? "暂无归档" : "还没有对话"}</small>}
           {visible.map((c) => (
             <button type="button" key={c.id} className={chat === c ? "chosen" : ""} onClick={() => navigate(c.id)}>
               <MessageSquare />
@@ -742,10 +827,39 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
             <PanelLeft />
           </button>
           <span>{chat?.turns[0]?.text || "新建对话"}</span>
+          {chat && (
+            <div className="history-actions">
+              <button
+                type="button"
+                disabled={protectedChat}
+                title={protectedChat ? "请先处理任务、草稿、撤销记录或恢复点" : chat.archived ? "移回对话" : "归档对话"}
+                aria-label={chat.archived ? "移回对话" : "归档对话"}
+                onClick={() => organize(chat.archived ? "restore" : "archive")}
+              >
+                {chat.archived ? <ArchiveRestore /> : <Archive />}
+              </button>
+              {chat.archived && (
+                <button
+                  type="button"
+                  aria-label="移除本地对话"
+                  title="移除本地对话"
+                  disabled={protectedChat}
+                  onClick={() => removeDialog.current?.showModal()}
+                >
+                  <Trash2 />
+                </button>
+              )}
+            </div>
+          )}
           <button type="button" className="pill" onClick={() => edit(true)}>
             <ShieldCheck /> 本机 CLI · 写入需确认
           </button>
         </header>
+        {storageWarning && (
+          <div role="alert" className="native-notice">
+            {storageWarning}
+          </div>
+        )}
         <div className="scroll" ref={feed}>
           <article>
             {!chat && (
@@ -1337,7 +1451,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                 CLI 可能读取本机文件或运行命令。仅在可信环境中使用。
                 {batch && (
                   <label className="checkpoint-consent">
-                    <input type="checkbox" ref={checkpointConsent} />
+                    <input type="checkbox" disabled={!!storageWarning} ref={checkpointConsent} />
                     本次自动保存恢复点（含明文源码，生成提案后删除）
                   </label>
                 )}
@@ -1659,6 +1773,20 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
           </>
         )}
         <div role="status">{notice}</div>
+      </dialog>
+      <dialog ref={removeDialog} aria-label="确认移除本地对话">
+        <h3>移除这段归档对话？</h3>
+        <p>{chat?.turns[0]?.text.slice(0, 100)}</p>
+        <p>将永久移除 Studio 中这段对话、反馈和计时记录。原生 CLI 会话、映射文件、项目文件及外部记忆会保留。</p>
+        <div className="bar">
+          <button type="button" onClick={() => removeDialog.current?.close()}>
+            取消
+          </button>
+          <button type="button" disabled={protectedChat} onClick={() => organize("remove")}>
+            确认移除
+          </button>
+        </div>
+        {storageWarning && <p role="alert">{storageWarning}</p>}
       </dialog>
       <dialog ref={modal} onCancel={() => edit(false)}>
         <header>

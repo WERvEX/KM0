@@ -120,6 +120,7 @@ try {
   await page.getByLabel("消息", { exact: true }).fill("batch");
   await page.getByLabel("消息", { exact: true }).press("Enter");
   await page.getByText("删除磁盘恢复点").waitFor();
+  assert(await page.getByRole("button", { name: "归档对话" }).isDisabled());
   const colors = await page
     .locator(".dispatch span")
     .evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).backgroundColor));
@@ -132,6 +133,41 @@ try {
   assert(!req.autoCheckpoint);
   assert(req.resume && req.replan && req.batch && req.localBatch && req.native);
   assert.equal(await page.locator(".dispatch [data-state=done]").count(), 2);
+  const archive = async () => {
+    await click("归档对话");
+    await click("归档 1");
+    await click("batch");
+  };
+  await archive();
+  await click("移回对话");
+  await archive();
+  await page.reload();
+  await click("归档 1");
+  await click("batch");
+  await click("移除本地对话");
+  await page.keyboard.press("Escape");
+  await page.getByText("reviewed", { exact: true }).waitFor();
+  await click("移除本地对话");
+  await click("确认移除");
+  await click("归档 0");
+  await page.getByText("暂无归档").waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("km0:native:1:/repo")), "[]");
+  const other = JSON.stringify([{ id: "456", turns: [{ id: "456", text: "other", answer: "third", steps: [] }] }]);
+  await page.evaluate((v) => localStorage.setItem("km0:native:1:/repo", v), other);
+  await page.getByLabel("消息", { exact: true }).fill("local draft");
+  await page.getByLabel("消息", { exact: true }).press("Enter");
+  await page
+    .getByRole("alert")
+    .filter({ hasText: /其他窗口/ })
+    .waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("km0:native:1:/repo")), other);
+  await page.evaluate(() => localStorage.setItem("km0:native:1:/repo", "broken"));
+  await page.reload();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: /无法读取原对话/ })
+    .waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("km0:native:1:/repo")), "broken");
   assert.deepEqual(errors, []);
   console.log("Studio desktop IPC smoke passed");
 } finally {
