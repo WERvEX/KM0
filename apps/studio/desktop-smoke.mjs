@@ -34,6 +34,8 @@ try {
       async invoke(cmd, args) {
         window.calls.push(cmd);
         switch (cmd) {
+          case "harness_version":
+            return "1.2.3";
           case "settings":
             return settings;
           case "configure":
@@ -47,8 +49,11 @@ try {
           case "download_update":
           case "install_update":
             return;
+          case "resumable":
+            return true;
           case "chat": {
             window.request = args.request;
+            if (!args.request.resume) throw Error("fixture interruption");
             for (const [task, state] of [
               [1, "running"],
               [2, "running"],
@@ -81,13 +86,16 @@ try {
     .getByRole("button", { name: /智能体/ })
     .first()
     .click();
+  await page.getByText("CLI 版本 · 未记录").click();
+  await click("读取版本");
+  await page.getByText("CLI 版本 · 1.2.3").waitFor();
   await page.getByText("导入模型评分快照").click();
   await page.getByLabel("评分快照 JSON").fill(
     JSON.stringify({
       version: 1,
       source: "test",
       date: "2024-05-01",
-      scores: [{ agent: "codex", model: "fixture", score: 82 }],
+      scores: [{ agent: "codex", model: "fixture", harness_version: "1.2.3", score: 82 }],
     }),
   );
   await click("填入初始分");
@@ -100,9 +108,11 @@ try {
   await click("动态分组");
   await page.getByLabel("消息", { exact: true }).fill("batch");
   await page.getByLabel("消息", { exact: true }).press("Enter");
+  await page.getByText("调整未完成任务").click();
+  await click("重新分派并继续");
   await page.getByText("reviewed", { exact: true }).waitFor();
   const req = await page.evaluate(() => window.request);
-  assert(req.batch && req.localBatch && req.native);
+  assert(req.resume && req.replan && req.batch && req.localBatch && req.native);
   assert.equal(await page.locator(".dispatch [data-state=done]").count(), 2);
   assert.deepEqual(errors, []);
   console.log("Studio desktop IPC smoke passed");

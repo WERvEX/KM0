@@ -121,11 +121,65 @@ pub fn doctor() -> Vec<ToolInfo> {
     .collect()
 }
 
+/// Execute only a user-selected, resolved CLI with a fixed version argument.
+pub fn harness_version(name: &str) -> crate::Result<String> {
+    if !matches!(name, "codex" | "claude") {
+        return Err("请选择 Codex 或 Claude Code".into());
+    }
+    let mut cmd = locate(name).ok_or("未找到本机 CLI")?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    cmd.arg("--version");
+    let raw = crate::output(
+        cmd,
+        name,
+        "",
+        &std::env::temp_dir(),
+        &Default::default(),
+        10,
+    )?;
+    let value = match name {
+        "codex" => raw.trim().strip_prefix("codex-cli "),
+        "claude" => raw.trim().strip_suffix(" (Claude Code)"),
+        _ => None,
+    };
+    Ok(value
+        .filter(|v| valid_version(v))
+        .ok_or("无法识别 CLI 版本，请检查安装和输出格式")?
+        .to_string())
+}
+
+pub(crate) fn valid_version(s: &str) -> bool {
+    let mut fields = s.split(['-', '+']).next().unwrap_or_default().split('.');
+    s.len() <= 64
+        && s.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b".+-".contains(&c))
+        && (0..3).all(|_| {
+            fields
+                .next()
+                .is_some_and(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
+        })
+        && fields.next().is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
 
+    #[test]
+    fn accepts_only_cli_version_tokens() {
+        for version in ["2.1.358", "0.172.0-alpha.2", "1.2.3+build.1"] {
+            assert!(valid_version(version))
+        }
+        for bad in ["", "0.1", "1.2.3 with warning", "1.2.3\nextra", "--version"] {
+            assert!(!valid_version(bad))
+        }
+        assert!(harness_version("git").is_err());
+    }
     #[test]
     fn windows_node_and_python_launchers() {
         let root = std::env::temp_dir().join(format!("km0 tools 中文 {}", std::process::id()));

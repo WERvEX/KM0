@@ -3,7 +3,7 @@ pub mod claude;
 pub mod codex;
 pub mod edit;
 mod platform;
-pub use platform::{ToolInfo, doctor};
+pub use platform::{ToolInfo, doctor, harness_version};
 pub mod routing;
 pub mod verify;
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,8 @@ pub struct Profile {
     prior: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     prior_source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    harness_version: Option<String>,
     agent: Harness,
     model: String,
     strengths: String,
@@ -61,6 +63,9 @@ impl Config {
                     && p.prior_source.as_ref().is_none_or(|s| {
                         p.prior.is_some() && s.len() <= 512 && !s.chars().any(char::is_control)
                     })
+                    && p.harness_version
+                        .as_deref()
+                        .is_none_or(platform::valid_version)
                     && !p.model.is_empty()
                     && !p.model.starts_with('-')
                     && !p.model.contains(char::is_whitespace)

@@ -76,6 +76,20 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
   function patch(id: string, fields: Partial<Profile>) {
     set(profiles.map(([key, p]) => [key, key === id ? { ...p, ...fields } : p]));
   }
+  async function readVersion(id: string, p: Profile) {
+    lock(true);
+    fail("");
+    try {
+      const version = await invoke<string>("harness_version", { name: p.agent });
+      if (version !== p.harness_version)
+        patch(id, { harness_version: version, prior: undefined, prior_source: undefined });
+      notify(`${p.agent} · ${version}，保存后生效`);
+    } catch (e) {
+      fail(String(e));
+    } finally {
+      lock(false);
+    }
+  }
   async function save() {
     if (
       profiles.some(([, p]) => p.prior !== undefined && (!Number.isInteger(p.prior) || p.prior < 0 || p.prior > 100))
@@ -103,7 +117,7 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
         {!settings.external && (
           <details>
             <summary>导入模型评分快照</summary>
-            <p>只替换 CLI 和模型 ID 完全一致的已启用配置的初始分。请核对来源和分值，保存后生效。</p>
+            <p>只替换 CLI、版本和模型 ID 完全一致的已启用配置的初始分。请核对来源和分值，保存后生效。</p>
             <textarea
               aria-label="评分快照 JSON"
               value={snapshot}
@@ -140,7 +154,12 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
                 aria-label="本机工具"
                 value={p.agent}
                 onChange={(e) =>
-                  patch(id, { prior_source: undefined, prior: undefined, agent: e.target.value as Profile["agent"] })
+                  patch(id, {
+                    prior_source: undefined,
+                    prior: undefined,
+                    harness_version: undefined,
+                    agent: e.target.value as Profile["agent"],
+                  })
                 }
               >
                 <option value="codex">Codex</option>
@@ -169,6 +188,21 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
                 <Trash2 />
               </button>
             </div>
+            <details>
+              <summary>CLI 版本 · {p.harness_version ?? "未记录"}</summary>
+              <small>运行本机 {p.agent} --version。更改版本将清空初始分，按新版本单独统计。升级后请重新读取。</small>
+              <button type="button" onClick={() => readVersion(id, p)}>
+                读取版本
+              </button>
+              {p.harness_version && (
+                <button
+                  type="button"
+                  onClick={() => patch(id, { harness_version: undefined, prior: undefined, prior_source: undefined })}
+                >
+                  取消版本区分
+                </button>
+              )}
+            </details>
             <input
               type="text"
               aria-label="模型 ID"

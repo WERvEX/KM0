@@ -59,7 +59,7 @@ const actions = {
   reviewing: "主模型复核",
 };
 const kinds = { edit: "原生编辑", code: "编程", debug: "排错", design: "设计", review: "审查", general: "通用" };
-type Identity = { id: string; agent: string; model: string };
+type Identity = { harness_version?: string; id: string; agent: string; model: string };
 type Evidence = {
   profile: Identity;
   initial: number | null;
@@ -95,7 +95,7 @@ function Basis({ route }: { route: Routing }) {
         <div key={c.profile.id}>
           <strong>
             {route.workers.some((w) => w.id === c.profile.id) ? "已选 · " : ""}
-            {c.profile.id} · {c.profile.agent} / {c.profile.model}
+            {c.profile.id} · {c.profile.agent} {c.profile.harness_version} / {c.profile.model}
           </strong>
           <span>
             初始 {c.initial ?? "—"}

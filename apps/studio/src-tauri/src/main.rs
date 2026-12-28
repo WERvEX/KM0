@@ -769,6 +769,15 @@ fn resumable(desktop: State<Desktop>, id: String) -> bool {
         .is_some_and(|(key, _)| key == &id)
 }
 #[tauri::command]
+async fn harness_version(name: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        km0::harness_version(&name).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn doctor() -> Result<Vec<km0::ToolInfo>, String> {
     tauri::async_runtime::spawn_blocking(km0::doctor)
         .await
@@ -830,6 +839,7 @@ fn main() {
             updates::download_update,
             updates::install_update,
             doctor,
+            harness_version,
             memory::recall,
             memory::commit_memory,
             settings,

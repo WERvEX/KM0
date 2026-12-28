@@ -1354,17 +1354,17 @@ fieldset {
   color: #096956;
   padding: 4px 8px;
 }
-.dispatch [data-state="running"] {
+.native .dispatch [data-state="running"] {
   background: linear-gradient(105deg, #e3e9ff 25%, #c9f0ff 50%, #e3e9ff 75%);
   background-size: 200% 100%;
   color: #2344a6;
 }
-.dispatch [data-state="failed"] {
+.native .dispatch [data-state="failed"] {
   background: #ffe4e8;
   color: #9e2247;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .dispatch [data-state="running"] {
+  .native .dispatch [data-state="running"] {
     animation: sweep 2.5s infinite linear;
   }
 }

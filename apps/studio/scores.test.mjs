@@ -33,3 +33,17 @@ test("reject ambiguous, malformed, future and unmatched snapshots atomically", (
   for (const date of ["2026-01-03", "2025-02-29", "2026-1-1"]) assert.throws(() => load([row], date));
   assert.throws(() => importScores(" ".repeat(65537), profiles));
 });
+
+test("a versioned snapshot matches only the same recorded CLI version", () => {
+  const profile = { ...p, harness_version: "0.172.0-alpha.2" };
+  const rows = [
+    ["versioned", profile],
+    ["legacy", p],
+  ];
+  const snapshot = (version) =>
+    JSON.stringify({ version: 1, date: "2024-01-01", source: "lab", scores: [{ ...row, harness_version: version }] });
+  assert.equal(importScores(snapshot(profile.harness_version), rows).next[0][1].prior, 0);
+  assert.equal(importScores(snapshot(undefined), rows).next[0][1].prior, 72);
+  assert.throws(() => importScores(snapshot("1.2.3"), rows));
+  assert.throws(() => importScores(snapshot(null), rows));
+});

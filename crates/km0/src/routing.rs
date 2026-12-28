@@ -20,6 +20,8 @@ struct Identity {
     id: String,
     agent: String,
     model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    harness_version: Option<String>,
 }
 fn identity(config: &Config, id: &str) -> Result<Identity> {
     let p = config.get(id)?;
@@ -27,6 +29,7 @@ fn identity(config: &Config, id: &str) -> Result<Identity> {
         id: id.into(),
         agent: format!("{:?}", p.agent),
         model: p.model.clone(),
+        harness_version: p.harness_version.clone(),
     })
 }
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -514,6 +517,40 @@ mod tests {
         assert_eq!(record.workers.len(), 2);
         assert_eq!(record.score, None);
     }
+    #[test]
+    fn an_explicit_version_separates_history_for_each_side() {
+        let mut config = config();
+        let old = edit_route(&config, &[], "a", 100, false).unwrap();
+        let votes = [Vote {
+            route: old,
+            accepted: Some(true),
+            finished_at: 0,
+        }];
+        assert_eq!(
+            edit_route(&config, &votes, "a", 200, false)
+                .unwrap()
+                .samples,
+            1
+        );
+        for id in ["lead", "a"] {
+            config.profiles.get_mut(id).unwrap().harness_version = Some("1.2.3-alpha.4".into());
+            let route = edit_route(&config, &votes, "a", 200, false).unwrap();
+            assert_eq!(route.samples, 0);
+            assert_eq!(
+                route
+                    .candidates
+                    .iter()
+                    .find(|c| c.profile.id == "a")
+                    .unwrap()
+                    .attempts,
+                0
+            );
+            config.profiles.get_mut(id).unwrap().harness_version = None;
+        }
+        config.profiles.get_mut("a").unwrap().harness_version = Some("invalid output".into());
+        assert!(config.validate().is_err());
+    }
+
     #[test]
     fn local_prior_is_scoped_and_bounded() {
         let mut config = config();

@@ -1,5 +1,6 @@
 export type Profile = {
   prior?: number;
+  harness_version?: string;
   prior_source?: string;
   agent: "codex" | "claude";
   model: string;
@@ -33,9 +34,13 @@ export function importScores(
     throw new Error("请检查快照版本、来源、日期和评分列表");
   const values = new Map<string, number>();
   for (const row of scores) {
-    const { agent, model, score } = row ?? {};
+    const { agent, model, score, harness_version } = row ?? {};
     if (
       !["codex", "claude"].includes(agent) ||
+      (harness_version !== undefined &&
+        (typeof harness_version !== "string" ||
+          harness_version.length > 64 ||
+          !/^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.+-]*)?$/.test(harness_version))) ||
       typeof model !== "string" ||
       !model ||
       /\s/.test(model) ||
@@ -44,17 +49,17 @@ export function importScores(
       score > 100
     )
       throw new Error("每条评分需指定 CLI、模型 ID 和 0–100 的整数");
-    const key = JSON.stringify([agent, model]);
-    if (values.has(key)) throw new Error("快照中存在重复的 CLI 和模型组合");
+    const key = JSON.stringify([agent, model, harness_version]);
+    if (values.has(key)) throw new Error("快照中存在重复的 CLI、版本和模型组合");
     values.set(key, score);
   }
   let count = 0;
   const next = profiles.map(([id, p]): [string, Profile] => {
-    const prior = values.get(JSON.stringify([p.agent, p.model]));
+    const prior = values.get(JSON.stringify([p.agent, p.model, p.harness_version]));
     if (!p.enabled || prior === undefined) return [id, p];
     count++;
     return [id, { ...p, prior, prior_source: `${source.trim()} · ${date}` }];
   });
-  if (!count) throw new Error("没有匹配的已启用配置，请核对 CLI 和模型 ID");
+  if (!count) throw new Error("没有匹配的已启用配置，请核对 CLI、版本和模型 ID");
   return { next, count };
 }
