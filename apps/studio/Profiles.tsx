@@ -2,7 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-type Profile = { prior?: number; agent: "codex" | "claude"; model: string; strengths: string; enabled: boolean };
+import { importScores, type Profile } from "./scores";
+
 type Config = { primary: string; profiles: Record<string, Profile> };
 export type Settings = {
   fallback: string | null;
@@ -64,6 +65,8 @@ function Diagnostics() {
   );
 }
 export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s: Settings) => void }) {
+  const [snapshot, paste] = useState("");
+  const [notice, notify] = useState("");
   const [profiles, set] = useState(() => Object.entries(settings.config?.profiles ?? {}));
   const [primary, select] = useState(settings.config?.primary ?? "");
   const [error, fail] = useState("");
@@ -97,13 +100,48 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
       {settings.fallback && <p>问答失败后可手动使用 API 兜底 · {settings.fallback}</p>}
       {settings.fallback_error && <p role="alert">{settings.fallback_error}</p>}
       <fieldset disabled={busy || settings.external}>
+        {!settings.external && (
+          <details>
+            <summary>导入模型评分快照</summary>
+            <p>只替换 CLI 和模型 ID 完全一致的已启用配置的初始分。请核对来源和分值，保存后生效。</p>
+            <textarea
+              aria-label="评分快照 JSON"
+              value={snapshot}
+              maxLength={65536}
+              placeholder='{"version":1,"source":"Lab","date":"2026-01-01","scores":[{"agent":"codex","model":"model-id","score":80}]}'
+              onChange={(e) => {
+                paste(e.target.value);
+                notify("");
+              }}
+            />
+            <button
+              type="button"
+              disabled={!snapshot.trim()}
+              onClick={() => {
+                try {
+                  const { next, count } = importScores(snapshot, profiles);
+                  set(next);
+                  paste("");
+                  notify(`已填入 ${count} 个配置，请核对并保存`);
+                } catch (e) {
+                  notify(e instanceof SyntaxError ? "无法解析快照 JSON" : String(e));
+                }
+              }}
+            >
+              填入初始分
+            </button>
+            <p role="status">{notice}</p>
+          </details>
+        )}
         {profiles.map(([id, p]) => (
           <div key={id} className="profile">
             <div className="bar">
               <select
                 aria-label="本机工具"
                 value={p.agent}
-                onChange={(e) => patch(id, { prior: undefined, agent: e.target.value as Profile["agent"] })}
+                onChange={(e) =>
+                  patch(id, { prior_source: undefined, prior: undefined, agent: e.target.value as Profile["agent"] })
+                }
               >
                 <option value="codex">Codex</option>
                 <option value="claude">Claude Code</option>
@@ -136,7 +174,7 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
               aria-label="模型 ID"
               placeholder="模型 ID"
               value={p.model}
-              onChange={(e) => patch(id, { prior: undefined, model: e.target.value.trim() })}
+              onChange={(e) => patch(id, { prior_source: undefined, prior: undefined, model: e.target.value.trim() })}
             />
             <input
               type="text"
@@ -153,8 +191,14 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
               aria-label="初始参考分"
               placeholder="初始参考分 0–100（可选，可参考 ModelDial）"
               value={p.prior ?? ""}
-              onChange={(e) => patch(id, { prior: e.target.value === "" ? undefined : Number(e.target.value) })}
+              onChange={(e) =>
+                patch(id, {
+                  prior_source: undefined,
+                  prior: e.target.value === "" ? undefined : Number(e.target.value),
+                })
+              }
             />
+            {p.prior_source && <small>{p.prior_source}</small>}
           </div>
         ))}
         {!settings.external && (

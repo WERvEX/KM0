@@ -28,6 +28,8 @@ enum Harness {
 pub struct Profile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     prior: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    prior_source: Option<String>,
     agent: Harness,
     model: String,
     strengths: String,
@@ -56,6 +58,9 @@ impl Config {
                 !id.trim().is_empty()
                     && p.enabled
                     && p.prior.is_none_or(|x| x <= 100)
+                    && p.prior_source.as_ref().is_none_or(|s| {
+                        p.prior.is_some() && s.len() <= 512 && !s.chars().any(char::is_control)
+                    })
                     && !p.model.is_empty()
                     && !p.model.starts_with('-')
                     && !p.model.contains(char::is_whitespace)

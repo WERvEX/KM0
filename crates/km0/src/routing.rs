@@ -81,6 +81,7 @@ enum Decision {
 struct Evidence {
     profile: Identity,
     initial: Option<u8>,
+    prior_source: Option<String>,
     score: Option<u8>,
     samples: usize,
     passed: usize,
@@ -99,6 +100,7 @@ fn evidence(
     let mut stats = Evidence {
         profile: worker.clone(),
         initial: prior,
+        prior_source: None,
         score: prior,
         samples: 0,
         passed: 0,
@@ -173,7 +175,9 @@ fn snapshot(
         .iter()
         .filter_map(|(id, p)| {
             let w = identity(config, id).ok()?;
-            Some(evidence(votes, &lead, &w, kind, p.prior))
+            let mut stats = evidence(votes, &lead, &w, kind, p.prior);
+            stats.prior_source = p.prior_source.clone();
+            Some(stats)
         })
         .collect::<Vec<_>>();
     let selected = candidates

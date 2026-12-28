@@ -62,6 +62,7 @@ type Identity = { id: string; agent: string; model: string };
 type Evidence = {
   profile: Identity;
   initial: number | null;
+  prior_source?: string | null;
   score: number | null;
   samples: number;
   passed: number;
@@ -96,7 +97,8 @@ function Basis({ route }: { route: Routing }) {
             {c.profile.id} · {c.profile.agent} / {c.profile.model}
           </strong>
           <span>
-            初始 {c.initial ?? "—"} · 参考 {c.score ?? "—"} ·{" "}
+            初始 {c.initial ?? "—"}
+            {c.prior_source && `（${c.prior_source}）`} · 参考 {c.score ?? "—"} ·{" "}
             {c.samples ? `验收通过 ${c.passed}/${c.samples}` : "暂无评价"}
           </span>
           <span>
