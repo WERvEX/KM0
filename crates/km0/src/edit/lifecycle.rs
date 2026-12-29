@@ -312,7 +312,14 @@ impl Proposal {
     pub fn operation(&self) -> Operation {
         self.target.operation
     }
-    pub(super) fn commit_mixed(mut self) -> Result<(String, Undo)> {
+    pub(super) fn commit_mixed(self) -> Result<(String, Undo)> {
+        self.commit_mixed_with(Self::apply_with_undo)
+    }
+
+    fn commit_mixed_with(
+        mut self,
+        apply: impl FnOnce(Self) -> Result<(String, Undo)>,
+    ) -> Result<(String, Undo)> {
         for i in 0..self.target.files.len() {
             self.verify(i)?;
         }
@@ -323,28 +330,46 @@ impl Proposal {
         let name = file.name;
         let path = check_new(&root, &name)?;
         publish(&path, &content, None)?;
-        let created = Reverse::Created {
-            root,
-            name,
-            content,
+        let (message, undo) = match apply(self) {
+            Ok(result) => result,
+            Err(e) => {
+                let created = Reverse::Created {
+                    root,
+                    name,
+                    content,
+                };
+                return Err(format!(
+                    "{e}。{}",
+                    created
+                        .restore()
+                        .unwrap_or_else(|e| format!("新增文件未能安全回退：{e}"))
+                )
+                .into());
+            }
         };
-        match self.apply_with_undo() {
-            Ok((message, Undo(Reverse::Edit(edited)))) => Ok((
-                format!("{message} · 已新增 1 个文件，尚未加入 Git"),
-                Undo(Reverse::Mixed {
-                    edited: Box::new(edited),
-                    created: Box::new(created),
-                }),
-            )),
-            Ok(_) => unreachable!(),
-            Err(e) => Err(format!(
-                "{e}。{}",
-                created
-                    .restore()
-                    .unwrap_or_else(|e| format!("新增文件未能安全回退：{e}"))
-            )
-            .into()),
+        // The new file was published before editing its siblings. An editor
+        // or Git may have taken ownership in the meantime.
+        if let Err(e) = unchanged_new(&root, &name, &content) {
+            let recovery = undo
+                .restore()
+                .map(|_| "已有文件的修改已回退".to_owned())
+                .unwrap_or_else(|reason| format!("已有文件未能安全回退：{reason}"));
+            return Err(format!("{name} 状态变化：{e}。{recovery}，请检查工作区").into());
         }
+        let Undo(Reverse::Edit(edited)) = undo else {
+            unreachable!()
+        };
+        Ok((
+            format!("{message} · 已新增 1 个文件，尚未加入 Git"),
+            Undo(Reverse::Mixed {
+                edited: Box::new(edited),
+                created: Box::new(Reverse::Created {
+                    root,
+                    name,
+                    content,
+                }),
+            }),
+        ))
     }
     pub(super) fn verify_special(&self, index: usize) -> Result<()> {
         let root = &self.target.project;
@@ -407,4 +432,51 @@ impl Proposal {
             }),
         ))
     }
+}
+
+#[test]
+fn mixed_publication_races_keep_external_bytes() {
+    let root = std::env::temp_dir().join(format!("km0-publish-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let root = root.canonicalize().unwrap();
+    let old = root.join("old.txt");
+    let new = root.join("new.txt");
+    fs::write(&old, b"before\r\n").unwrap();
+    for args in [vec!["init", "-q"], vec!["add", "old.txt"]] {
+        assert!(
+            crate::platform::tool("git")
+                .current_dir(&root)
+                .args(args)
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
+    let propose = || {
+        Target::for_operation(&root, &["+ new.txt".into(),"old.txt".into()], Operation::Mixed)
+        .unwrap().propose(r#"{"summary":"pair","changes":[{"index":0,"content":"edit"},{"index":1,"content":"created"}]}"#).unwrap()
+    };
+    let result = propose().commit_mixed_with(|_| {
+        assert_eq!(fs::read(&new)?, b"created");
+        Err("injected write failure".into())
+    });
+    assert!(result.is_err() && !new.exists());
+    for conflict in [false, true] {
+        let result = propose().commit_mixed_with(|p| {
+            let success = p.apply_with_undo()?;
+            fs::write(&new, "user addition")?;
+            if conflict {
+                fs::write(&old, "user edit")?;
+            }
+            Ok(success)
+        });
+        assert!(result.err().unwrap().to_string().contains("new.txt"));
+        assert_eq!(fs::read(&new).unwrap(), b"user addition");
+        assert_eq!(
+            fs::read_to_string(&old).unwrap(),
+            if conflict { "user edit" } else { "before\r\n" }
+        );
+        fs::remove_file(&new).unwrap();
+    }
+    fs::remove_dir_all(root).unwrap();
 }
