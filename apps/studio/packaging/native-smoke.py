@@ -118,13 +118,24 @@ def linux(binary, rounds):
         process = subprocess.Popen([binary, "--project", project], env=env)
         try:
             wait_for(db, project, process)
-            time.sleep(1)  # allow React to mount after the initial IPC response
             window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--pid", str(process.pid), "--name", "KM0 Studio"], text=True).splitlines()[-1]
-            subprocess.run(["xdotool", "windowfocus", window, "mousemove", "--window", window, "600", "660", "click", "1"], check=True)
-            time.sleep(0.25)
             subprocess.run(["xclip", "-selection", "clipboard"], input=b"/status", check=True)
-            subprocess.run(["xdotool", "key", "--clearmodifiers", "ctrl+v"], check=True)
-            time.sleep(0.25)
+            # Wait for the actual composer. A slow mount must not turn an
+            # empty-window close into a false draft-protection failure.
+            for _ in range(12):
+                time.sleep(0.5)
+                subprocess.run(["xdotool", "windowfocus", window, "mousemove", "--window", window,
+                                "600", "660", "click", "1", "key", "--clearmodifiers", "ctrl+a", "ctrl+v"], check=True)
+                time.sleep(0.3)
+                subprocess.run(["xdotool", "key", "ctrl+a"], check=True)
+                time.sleep(0.15)
+                selection = subprocess.run(["xclip", "-selection", "primary", "-o"],
+                                           capture_output=True, timeout=2)
+                if selection.stdout == b"/status":
+                    subprocess.run(["xdotool", "key", "End"], check=True)
+                    break
+            else:
+                raise RuntimeError("Could not verify /status in the composer")
             request_close(window)
             time.sleep(0.8)
             if process.poll() is not None:
@@ -152,6 +163,19 @@ def linux(binary, rounds):
             with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as check:
                 if check.execute("PRAGMA integrity_check").fetchone() != ("ok",):
                     raise RuntimeError("SQLite integrity check failed")
+            from history_export import export
+            snapshot = home / "preview37.sqlite3"
+            export(db, snapshot)
+            try:
+                export(db, snapshot)
+                raise RuntimeError("Overwrote an existing history snapshot")
+            except FileExistsError:
+                pass
+            with sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True) as restored:
+                raw, = restored.execute("SELECT body FROM history WHERE project=? AND id='seed'", (key,)).fetchone()
+                recovered = json.loads(raw)["turns"]
+                if len(recovered) != 121 + rounds or recovered[:121] != turns or "visible.txt" not in recovered[-1]["answer"]:
+                    raise RuntimeError("Incomplete Preview 37 snapshot")
             print("Verified native Linux WebView, draft protection, Git reply, paged append and normal exit")
         finally:
             process.terminate()
