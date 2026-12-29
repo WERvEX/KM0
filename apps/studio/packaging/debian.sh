@@ -7,9 +7,10 @@ out=${2:?missing output path}
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/DEBIAN"
-cat >"$root/DEBIAN/control" <<'CONTROL'
+version=$(python3 apps/studio/packaging/version.py deb)
+cat >"$root/DEBIAN/control" <<CONTROL
 Package: km0-studio
-Version: 2.0.0~preview20
+Version: $version
 Architecture: amd64
 Maintainer: KM0 Studio contributors <noreply@users.noreply.github.com>
 Section: devel
