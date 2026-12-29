@@ -225,6 +225,7 @@ try {
   await insert(other, 2);
   await page.getByRole("button", { name: "another", exact: true }).waitFor();
   await page.getByLabel("消息", { exact: true }).fill("local draft");
+  const beforeConflict = await page.evaluate(() => window.calls.filter((c) => c === "chat").length);
   await insert({ ...legacy, archived: true }, 3);
   await page.getByLabel("消息", { exact: true }).press("Enter");
   await page
@@ -232,6 +233,17 @@ try {
     .filter({ hasText: /其他窗口/ })
     .waitFor();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mock-db"))[0].revision), 3);
+  await page.getByRole("alert").filter({ hasText: "本次请求未发送" }).waitFor();
+  assert.equal(await page.evaluate(() => window.calls.filter((c) => c === "chat").length), beforeConflict);
+  await click("保留本窗口副本");
+  await page.getByRole("button", { name: "[本地副本] line 0", exact: true }).waitFor();
+  await page.getByRole("button", { name: "归档 1", exact: true }).waitFor();
+  const recovered = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("mock-db")).map((row) => JSON.parse(row.body)),
+  );
+  assert.equal(recovered[0].turns.at(-1).text, "local draft");
+  assert.notEqual(recovered[0].turns[0].id, legacy.turns[0].id);
+  assert.deepEqual(recovered[1], { ...legacy, archived: true });
   await page.evaluate(() => localStorage.removeItem("mock-db"));
   await page.evaluate(() => localStorage.setItem("km0:native:1:/repo", "broken"));
   await page.reload();

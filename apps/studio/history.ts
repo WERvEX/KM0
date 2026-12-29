@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Thread } from "./Desktop";
 
+export const freshId = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
+const conflict = "其他窗口已更改对话，冲突对话已暂停保存。请在该对话保留本窗口副本。";
 type Row = { id: string; revision: number; body: string | null };
 function decode(t: Thread, id: string) {
   if (
@@ -107,7 +109,7 @@ export class HistoryStore {
         });
         if (revision === null) {
           this.blocked.add(id);
-          this.warning = "其他窗口已更改对话。冲突对话已暂停保存，请保留本窗口的新内容后重新打开项目。";
+          this.warning = conflict;
         } else {
           this.revisions.set(id, revision);
           saved = true;
@@ -126,6 +128,45 @@ export class HistoryStore {
     return operation.then(() => saved);
   }
 
+  conflicts(id: string) {
+    return this.blocked.has(id);
+  }
+
+  async beforeDispatch(id: string) {
+    await this.pending;
+    return !this.blocked.has(id);
+  }
+
+  // A copy has no authority over the original's files, feedback or native session.
+  async keepCopy(chat: Thread) {
+    if (!this.blocked.has(chat.id) || !this.list.includes(chat)) return;
+    const copy: Thread = {
+      id: freshId(),
+      turns: chat.turns.map(({ text, path, answer, error, critique, fallback, decision, operation }, index) => ({
+        id: freshId(),
+        text: index === 0 ? `[本地副本] ${text}` : text,
+        path,
+        answer,
+        error,
+        critique,
+        fallback,
+        decision,
+        operation,
+        steps: [],
+      })),
+    };
+    if (!(await this.persist(copy.id, copy))) return;
+    this.list = [copy, ...this.list];
+    if (this.list.includes(chat)) {
+      this.blocked.delete(chat.id);
+      // Re-read the authoritative version (including deletion) on next sync.
+      this.cursor = 0;
+      this.list = this.list.filter((t) => t !== chat);
+      if (!this.blocked.size && this.warning === conflict) this.warning = "";
+    }
+    this.changed();
+    return copy.id;
+  }
   edit(transform: (list: Thread[]) => Thread[]) {
     const before = new Map(this.list.map((t) => [t.id, t]));
     this.list = transform(this.list);

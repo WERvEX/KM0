@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FilePicker } from "./FilePicker";
-import { HistoryStore } from "./history";
+import { freshId, HistoryStore } from "./history";
 import { Mark } from "./Mark";
 import { Profiles, type Settings } from "./Profiles";
 import { Elapsed, Pulse } from "./Pulse";
@@ -256,6 +256,7 @@ function Workspace({
   const [retryable, offer] = useState("");
   const [remote, setRemote] = useState("");
   const [running, run] = useState("");
+  const cancelled = useRef(false);
   const [stopping, stop] = useState(false);
   const preferred = (t?: Thread) => (t?.agent && settings.config?.profiles[t.agent]?.enabled ? t.agent : "");
   const [selected, pick] = useState(() => preferred(threads.find((t) => t.id === current)));
@@ -598,7 +599,7 @@ function Workspace({
       edit(true);
       return;
     }
-    const id = retry?.id ?? crypto.getRandomValues(new Uint32Array(4)).join("-");
+    const id = retry?.id ?? freshId();
     const turn: Turn = {
       operation: retry || !sendingFile ? "edit" : operation,
       saved: retry?.saved,
@@ -619,6 +620,7 @@ function Workspace({
       retry || local || sendingFile || nativeSession || !history.length
         ? text
         : `Earlier conversation (context only): ${JSON.stringify(history)}\nCurrent question: ${text}`;
+    cancelled.current = false;
     run(id);
     stop(false);
     if (!retry) {
@@ -677,6 +679,10 @@ function Workspace({
     setNativeTools(false);
     setPath(null);
     try {
+      if (!(await store.beforeDispatch(chat?.id ?? id)) || cancelled.current) {
+        update(id, (t) => ({ ...t, error: cancelled.current ? "任务已停止" : "对话发生冲突，本次请求未发送。" }));
+        return;
+      }
       const request = {
         id,
         conversation: chat?.id ?? id,
@@ -746,6 +752,7 @@ function Workspace({
     }
   }
   async function cancel() {
+    cancelled.current = true;
     stop(true);
     try {
       await invoke("stop", { id: running });
@@ -881,6 +888,27 @@ function Workspace({
         {storageWarning && (
           <div role="alert" className="native-notice">
             {storageWarning}
+            {chat && store.conflicts(chat.id) && (
+              <>
+                <button
+                  type="button"
+                  disabled={protectedChat || writing}
+                  onClick={async () => {
+                    decide(true);
+                    const copy = await store.keepCopy(chat);
+                    decide(false);
+                    if (copy) {
+                      changeFilter("");
+                      navigate(copy);
+                      void store.sync();
+                    }
+                  }}
+                >
+                  保留本窗口副本
+                </button>
+                <small>副本只保留文字，不复制会话绑定、评分或文件操作。请先处理草稿与待办。</small>
+              </>
+            )}
           </div>
         )}
         {hitsView && (
