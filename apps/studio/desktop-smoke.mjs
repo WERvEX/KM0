@@ -70,6 +70,8 @@ try {
           case "checkpoint_file":
             window.deleted = !args.save;
             return;
+          case "release_checkpoint":
+            return;
           case "resumable":
             return true;
           case "chat": {
@@ -147,6 +149,11 @@ try {
     .locator(".dispatch span")
     .evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).backgroundColor));
   assert.notEqual(colors[0], colors[1]);
+  await page.getByText("释放内存恢复点", { exact: true }).click();
+  await click("确认释放");
+  await page.getByText("释放内存恢复点", { exact: true }).waitFor({ state: "detached" });
+  assert((await page.evaluate(() => window.calls)).includes("release_checkpoint"));
+  assert(!(await page.evaluate(() => window.deleted)));
   await page.getByText("调整未完成任务").click();
   await click("重新分派并继续");
   await page.getByText("reviewed", { exact: true }).waitFor();

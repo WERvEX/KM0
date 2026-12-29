@@ -141,7 +141,7 @@ pub async fn install_update(
     let active = desktop.active.lock().unwrap();
     if active.is_some()
         || desktop.proposal.lock().unwrap().is_some()
-        || desktop.checkpoint.lock().unwrap().is_some()
+        || !desktop.checkpoint.lock().unwrap().is_empty()
     {
         return Err("请先完成任务、处理提案并保存恢复点，然后重新启动再安装".into());
     }

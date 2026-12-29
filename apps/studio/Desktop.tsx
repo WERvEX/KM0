@@ -222,7 +222,19 @@ function Workspace({
   const [current, open] = useState(() => threads.find((t) => !t.archived)?.id ?? "");
   const removeDialog = useRef<HTMLDialogElement>(null);
   const [runner, setRunner] = useState(false);
-  const [resumeId, setResumeId] = useState("");
+  const [resumable, setResumable] = useState<string[]>([]);
+  const forget = (id: string) => setResumable((ids) => ids.filter((key) => key !== id));
+  async function release(id: string) {
+    decide(true);
+    try {
+      await invoke("release_checkpoint", { id });
+      forget(id);
+    } catch (e) {
+      warn(String(e));
+    } finally {
+      decide(false);
+    }
+  }
   const [native, setNativeTools] = useState(false);
   const [operation, chooseOperation] = useState<Operation>("edit");
   const [deleteApproval, approveDelete] = useState("");
@@ -282,7 +294,7 @@ function Workspace({
     searching ||
     draft ||
     path !== null ||
-    chat?.turns.some((t) => t.id === preview?.id || t.id === undoId || t.id === resumeId || t.parked || t.saved)
+    chat?.turns.some((t) => t.id === preview?.id || t.id === undoId || resumable.includes(t.id) || t.parked || t.saved)
   );
   const project = settings.project.split(/[\\/]/).at(-1) || settings.project;
   const nativeSession = path === null && !!selected;
@@ -567,7 +579,7 @@ function Workspace({
       warn("新增和删除每次只允许指定一个文件");
       return;
     }
-    if (retry && (preview || (!retry.saved && retry.id !== resumeId))) return;
+    if (retry && (preview || (!retry.saved && !resumable.includes(retry.id)))) return;
     const grouped = !!retry || batch;
     const autoCheckpoint = !storageWarning && !retry && batch && !!checkpointConsent.current?.checked;
     if (!retry && batch && (path?.split("\n").filter((p) => p.trim()).length ?? 0) < 2) {
@@ -697,7 +709,7 @@ function Workspace({
         changes: Change[];
         route: Routing | null;
       }>("chat", { request, events });
-      if (grouped) setResumeId("");
+      if (grouped) forget(id);
       if (retry?.saved || autoCheckpoint) await checkpointFile(id, false);
       if (changes.length) {
         selectCheck("");
@@ -715,7 +727,8 @@ function Workspace({
         answer: answer || "请检查拟议变更",
       }));
     } catch (e) {
-      if (grouped && (await invoke<boolean>("resumable", { id }).catch(() => false))) setResumeId(id);
+      if (grouped && (await invoke<boolean>("resumable", { id }).catch(() => false)))
+        setResumable((ids) => (ids.includes(id) ? ids : [...ids, id]));
       if (settings.fallback && !local && !turn.path && String(e) !== "任务已停止") offer(id);
       update(id, (t) => ({ ...t, error: String(e) }));
     } finally {
@@ -798,6 +811,7 @@ function Workspace({
         <Updates
           blocked={
             !!(
+              resumable.length ||
               writing ||
               draft ||
               path !== null ||
@@ -1266,7 +1280,7 @@ function Workspace({
                           </button>
                         </details>
                       )}
-                      {t.id === resumeId && (
+                      {resumable.includes(t.id) && (
                         <button
                           type="button"
                           disabled={!!running || deciding}
@@ -1275,12 +1289,21 @@ function Workspace({
                           {t.saved ? "更新" : "保存"}恢复点（含明文源码）
                         </button>
                       )}
-                      {(t.localBatch || settings.runner) && (t.id === resumeId || t.saved) && (
+                      {resumable.includes(t.id) && (
+                        <details>
+                          <summary>释放内存恢复点</summary>
+                          <p>此操作无法撤销。只保留已手动或自动保存到磁盘的进度。</p>
+                          <button type="button" disabled={!!running || deciding} onClick={() => release(t.id)}>
+                            确认释放
+                          </button>
+                        </details>
+                      )}
+                      {(t.localBatch || settings.runner) && (resumable.includes(t.id) || t.saved) && (
                         <button type="button" disabled={!!running || !!preview || deciding} onClick={() => send(t)}>
                           继续未完成任务
                         </button>
                       )}
-                      {(t.localBatch || settings.runner) && (t.id === resumeId || t.saved) && (
+                      {(t.localBatch || settings.runner) && (resumable.includes(t.id) || t.saved) && (
                         <details>
                           <summary>调整未完成任务</summary>
                           <p>

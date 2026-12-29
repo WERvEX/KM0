@@ -318,6 +318,11 @@ impl Batch {
                     }
                 };
                 for i in wave {
+                    // Recheck after Runner has responded and between launches.
+                    if let Err(e) = self.check(cancel) {
+                        errors.push(e.to_string());
+                        break;
+                    }
                     let t = &self.tasks[i];
                     let target = self.subset(i);
                     let upstream = t
@@ -353,19 +358,22 @@ impl Batch {
                     }
                     break;
                 }
-                let (i, result) = rx.recv()?;
-                active.retain(|&j| j != i);
-                match result {
-                    Ok(p) => {
-                        self.results[i] = Some(p);
-                        stage(self, i, "done");
-                        if let Err(e) = checkpoint(self) {
-                            errors.push(format!("保存恢复点失败：{e}"))
+                // Saving a completed task can take long enough for a sibling to
+                // fail. Observe queued results before admitting another task.
+                for (i, result) in std::iter::once(rx.recv()?).chain(rx.try_iter()) {
+                    active.retain(|&j| j != i);
+                    match result {
+                        Ok(p) => {
+                            self.results[i] = Some(p);
+                            stage(self, i, "done");
+                            if let Err(e) = checkpoint(self) {
+                                errors.push(format!("保存恢复点失败：{e}"))
+                            }
                         }
-                    }
-                    Err(e) => {
-                        stage(self, i, "failed");
-                        errors.push(format!("任务 {}：{e}", i + 1))
+                        Err(e) => {
+                            stage(self, i, "failed");
+                            errors.push(format!("任务 {}：{e}", i + 1))
+                        }
                     }
                 }
             }

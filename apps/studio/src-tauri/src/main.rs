@@ -36,7 +36,7 @@ struct Pending {
     request: String,
     proposal: km0::edit::Proposal,
 }
-type Checkpoint = Arc<Mutex<Option<(String, km0::edit::batch::Batch)>>>;
+type Checkpoint = Arc<Mutex<std::collections::BTreeMap<String, km0::edit::batch::Batch>>>;
 struct Desktop {
     gateway: Option<Result<fallback::Gateway, String>>,
     failed_question: Mutex<Option<(String, String)>>,
@@ -265,11 +265,11 @@ impl Request {
                 };
                 let mut batch = if self.resume {
                     let mut guard = checkpoint.lock().unwrap();
-                    if guard
-                        .as_ref()
-                        .is_some_and(|(id, b)| id == &self.id && b.matches(&self.question, &paths))
-                    {
-                        guard.take().unwrap().1
+                    if let Some(existing) = guard.get(&self.id) {
+                        if !existing.matches(&self.question, &paths) {
+                            return Err("内存恢复点与当前请求不匹配".into());
+                        }
+                        guard.remove(&self.id).unwrap()
                     } else {
                         drop(guard);
                         let bytes = checkpoints::read(root, &self.id)
@@ -310,7 +310,7 @@ impl Request {
                         Ok(())
                     })
                 })();
-                *checkpoint.lock().unwrap() = Some((self.id.clone(), batch));
+                checkpoint.lock().unwrap().insert(self.id.clone(), batch);
                 result?
             } else if self.native {
                 let start = std::time::Instant::now();
@@ -573,6 +573,16 @@ async fn chat(
         if request.edit_path.is_some() && desktop.proposal.lock().unwrap().is_some() {
             return Err("请先处理待审提案".into());
         }
+        if request.batch {
+            let entries = desktop.checkpoint.lock().unwrap();
+            if entries.contains_key(&request.id) {
+                if !request.resume {
+                    return Err("该任务已有恢复点".into());
+                }
+            } else if entries.len() >= 8 {
+                return Err("本窗口已有 8 组内存恢复点，请先完成任务或释放恢复点".into());
+            }
+        }
         let config = if request.operation == Operation::Delete {
             None
         } else {
@@ -624,7 +634,7 @@ async fn chat(
         }),
         Outcome::Review(mut pending) => {
             if pending.batch {
-                desktop.checkpoint.lock().unwrap().take();
+                desktop.checkpoint.lock().unwrap().remove(&pending.id);
             }
             let proposal = &pending.proposal;
             let reply = Reply {
@@ -775,12 +785,16 @@ async fn trial(
 
 #[tauri::command]
 fn resumable(desktop: State<Desktop>, id: String) -> bool {
-    desktop
-        .checkpoint
-        .lock()
-        .unwrap()
-        .as_ref()
-        .is_some_and(|(key, _)| key == &id)
+    desktop.checkpoint.lock().unwrap().contains_key(&id)
+}
+#[tauri::command]
+fn release_checkpoint(desktop: State<Desktop>, id: String) -> Result<(), String> {
+    let active = desktop.active.lock().unwrap();
+    if active.is_some() {
+        return Err("请等待当前任务结束".into());
+    }
+    desktop.checkpoint.lock().unwrap().remove(&id);
+    Ok(())
 }
 #[tauri::command]
 async fn harness_version(name: String) -> Result<String, String> {
@@ -866,6 +880,7 @@ fn main() {
             undo_write,
             critique,
             resumable,
+            release_checkpoint,
             checkpoints::checkpoint_file,
             fallback::fallback_answer,
             drafts::shelve,

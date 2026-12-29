@@ -214,10 +214,23 @@ async fn exercise() {
         serde_json::from_slice(&checkpoints::read(&root.join("sessions"), "303").unwrap()).unwrap();
     assert_eq!(saved["results"][0][0], "updated");
     assert!(saved["results"][1].is_null());
-    state().checkpoint.lock().unwrap().take();
+    fs::remove_file(root.join("completed-first")).unwrap();
+    let another = Request {
+        id: "304".into(),
+        auto_checkpoint: false,
+        ..group(false)
+    };
+    assert!(chat(state(), another, channel()).await.is_err());
+    assert!(resumable(state(), "303".into()));
+    assert!(resumable(state(), "304".into()));
+    release_checkpoint(state(), "303".into()).unwrap();
+    assert!(!resumable(state(), "303".into()));
     fs::write(root.join("resume-ok"), "").unwrap();
     let recovered = chat(state(), group(true), channel()).await.unwrap();
     assert_eq!(recovered.changes.len(), 2);
+    assert!(resumable(state(), "304".into()));
+    release_checkpoint(state(), "304".into()).unwrap();
+    assert!(state().checkpoint.lock().unwrap().is_empty());
     decide(state(), "303".into(), false, Operation::Edit, 0, None)
         .await
         .unwrap();

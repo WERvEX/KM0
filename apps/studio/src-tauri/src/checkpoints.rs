@@ -76,10 +76,7 @@ pub fn checkpoint_file(
         };
     }
     let guard = desktop.checkpoint.lock().unwrap();
-    let (_, batch) = guard
-        .as_ref()
-        .filter(|(key, _)| key == &id)
-        .ok_or("内存恢复点已过期")?;
+    let batch = guard.get(&id).ok_or("内存恢复点已过期")?;
     batch
         .snapshot(&id)
         .and_then(|bytes| write(&file, &bytes))
