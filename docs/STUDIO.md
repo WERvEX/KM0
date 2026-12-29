@@ -268,7 +268,9 @@ KM0_CHROMIUM=/usr/bin/chromium node apps/studio/desktop-smoke.mjs
 node --experimental-strip-types --test apps/studio/scores.test.mjs
 ```
 
-Linux 还可在安装 xvfb、xauth、xdotool、python3-xlib 与 dbus 后运行以下原生检查。脚本在独立临时目录中初始化 Git 仓库，启动真实 WebKit 窗口，输入 /status，在未发送时尝试关闭，按 Esc 返回并发送保留的草稿。随后核对 SQLite 中保留的 121 轮旧记录、新回复和正常关闭。Windows CI 另用唯一项目目录验证 WebView 已通过 IPC 初始化对应项目数据库，检查窗口响应和正常退出。
+Linux 还可在安装 xvfb、xauth、xdotool、xclip、python3-xlib 与 dbus 后运行以下原生检查。脚本在独立临时目录中初始化 Git 仓库，启动真实 WebKit 窗口，输入 /status，在未发送时尝试关闭，按 Esc 返回并发送保留的草稿。随后核对 SQLite 中保留的 121 轮旧记录、新回复和正常关闭。Windows CI 另用唯一项目目录验证 WebView 已通过 IPC 初始化对应项目数据库，检查窗口响应和正常退出。
+
+Windows 的 webview2.py 在临时 Git 项目中启动发行构建。Playwright 通过仅测试进程启用的本地 CDP 端口直接连接 WebView2，无需单独安装 EdgeDriver。脚本发送 /status，正常关闭再打开，检查回复仍可见。随后使用临时 Claude CLI 替身生成修改和新增提案，通过键盘逐文件查看差异、确认写入并撤销，逐字节比对结果。测试脚本与替身均不打入安装包。
 
 ```sh
 xvfb-run -a dbus-run-session -- /usr/bin/python3 apps/studio/packaging/native-smoke.py apps/studio/src-tauri/target/debug/km0-studio

@@ -119,7 +119,8 @@ def linux(binary, rounds):
             window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--pid", str(process.pid), "--name", "KM0 Studio"], text=True).splitlines()[-1]
             subprocess.run(["xdotool", "windowfocus", window, "mousemove", "--window", window, "600", "660", "click", "1"], check=True)
             time.sleep(0.25)
-            subprocess.run(["xdotool", "type", "--delay", "95", "/status"], check=True)
+            subprocess.run(["xclip", "-selection", "clipboard"], input=b"/status", check=True)
+            subprocess.run(["xdotool", "key", "--clearmodifiers", "ctrl+v"], check=True)
             time.sleep(0.25)
             request_close(window)
             time.sleep(0.8)
@@ -127,13 +128,16 @@ def linux(binary, rounds):
                 raise RuntimeError("Studio discarded an unsent draft on close")
             subprocess.run(["xdotool", "key", "Escape"], check=True)
             time.sleep(0.35)
+            # Restore focus after WebKit dismisses the close dialog.
+            subprocess.run(["xdotool", "windowfocus", window, "mousemove", "--window", window, "600", "660", "click", "1"], check=True)
             subprocess.run(["xdotool", "key", "Return"], check=True)
             wait_for(db, project, process, expected=1)
             sample(process.pid, 1)
             for count in range(2, rounds + 1):
                 time.sleep(0.22)
                 subprocess.run(["xdotool", "windowfocus", window, "mousemove", "--window", window, "600", "660", "click", "1"], check=True)
-                subprocess.run(["xdotool", "type", "--delay", "30", "/status"], check=True)
+                subprocess.run(["xdotool", "key", "--clearmodifiers", "ctrl+v"], check=True)
+                time.sleep(0.15)
                 subprocess.run(["xdotool", "key", "Return"], check=True)
                 wait_for(db, project, process, expected=count)
                 if count % 25 == 0 or count == rounds:
