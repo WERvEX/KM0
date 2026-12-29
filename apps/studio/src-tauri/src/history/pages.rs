@@ -176,7 +176,7 @@ pub(super) fn prepend(
     )?;
     let previous = parse(&old, id)?;
     let next = parse(&text, id)?;
-    let mut prefix = previous.turns.get(..offset).ok_or_else(invalid)?.to_vec();
+    let prefix = previous.turns.get(..offset).ok_or_else(invalid)?;
     let suffix = &previous.turns[offset..];
     if suffix.is_empty() || suffix.len() > next.turns.len() {
         return Err(invalid());
@@ -188,6 +188,18 @@ pub(super) fn prepend(
     }
     let mut parts: std::collections::BTreeMap<&str, &RawValue> =
         serde_json::from_str(&text).map_err(|_| invalid())?;
+    // The common append path has no historical edits. Both arrays have
+    // already been parsed, so their borrowed element boundaries include
+    // exactly the original separators, even with whitespace or nested JSON.
+    if !parts.contains_key("earlier") && !prefix.is_empty() {
+        let first = prefix[0].get().as_ptr() as usize - old.as_ptr() as usize;
+        let stop = suffix[0].get().as_ptr() as usize - old.as_ptr() as usize;
+        let at = next.turns[0].get().as_ptr() as usize - text.as_ptr() as usize;
+        let mut merged = text;
+        merged.insert_str(at, &old[first..stop]);
+        return Ok(merged);
+    }
+    let mut prefix = prefix.to_vec();
     // Historical search hits may have been rated or resumed. Check the
     // exact position and identity before replacing them inside the CAS.
     if let Some(raw) = parts.remove("earlier") {
@@ -201,10 +213,19 @@ pub(super) fn prepend(
             *prior = replacement;
         }
     }
-    let turns = prefix.iter().chain(&next.turns).collect::<Vec<_>>();
-    let merged = serde_json::value::to_raw_value(&turns).map_err(|_| invalid())?;
-    parts.insert("turns", &merged);
-    serde_json::to_string(&parts).map_err(|_| invalid())
+    #[derive(Serialize)]
+    struct Merged<'a> {
+        #[serde(flatten)]
+        fields: std::collections::BTreeMap<&'a str, &'a RawValue>,
+        turns: Vec<&'a RawValue>,
+    }
+    parts.remove("turns");
+    prefix.extend(next.turns);
+    serde_json::to_string(&Merged {
+        fields: parts,
+        turns: prefix,
+    })
+    .map_err(|_| invalid())
 }
 
 #[tauri::command]
@@ -364,6 +385,29 @@ pub async fn history_lookup(
 mod tests {
     use super::*;
     #[test]
+    fn append_preserves_nested_json_and_unicode_boundaries() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE history(project BLOB,id TEXT,revision INTEGER,body TEXT)")
+            .unwrap();
+        let hidden = json!({"id":"🙂","text":"示例 ], [","steps":[{"a":[1,2]}]});
+        let tail = json!({"id":"1","text":"旧","steps":[]});
+        let old =
+            serde_json::to_string_pretty(&json!({"id":"会话","turns":[hidden,tail]})).unwrap();
+        db.execute(
+            "INSERT INTO history VALUES (?,?,1,?)",
+            params![b"p", "会话", old],
+        )
+        .unwrap();
+        let current = json!({"id":"1","text":"新","steps":[]});
+        let next = json!({"id":"会话","turns":[current],"agent":"模型"});
+        let merged = prepend(&db, b"p", "会话", 1, 1, next.to_string()).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&merged).unwrap(),
+            json!({"id":"会话","turns":[hidden,current],"agent":"模型"})
+        );
+    }
+
+    #[test]
     fn large_history_pages_are_revision_scoped_and_preserve_the_prefix() {
         let path = std::env::temp_dir().join(format!("studio-pages-{}.db", std::process::id()));
         let mut db = connect(&path).unwrap();
@@ -442,6 +486,85 @@ mod tests {
         assert_eq!(write(&mut db, b"p", "a", 2, None, 0).unwrap(), Some(3));
         assert!(directory(&mut db, b"p", 2).unwrap()[0].body.is_none());
         drop(other);
+        drop(db);
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    #[ignore = "bounded local SQLite timing and restart probe"]
+    fn history_endurance() {
+        use std::time::Instant;
+        let path = std::env::temp_dir().join(format!("studio-endurance-{}.db", std::process::id()));
+        let mut db = connect(&path).unwrap();
+        let make = |i: usize| json!({"id":i.to_string(),"text":format!("turn {i}"),"answer":"x".repeat(550),"steps":[]});
+        let turns = (0..10003).map(make).collect::<Vec<_>>();
+        let body = json!({"id":"a","turns":turns}).to_string();
+        let bytes = body.len();
+        read(
+            &mut db,
+            b"p",
+            0,
+            Some(vec![Entry {
+                id: "a".into(),
+                body,
+            }]),
+        )
+        .unwrap();
+        let start = Instant::now();
+        directory(&mut db, b"p", 0).unwrap();
+        eprintln!("initial index {bytes} bytes {:?}", start.elapsed());
+        let mut writes = vec![];
+        let mut opens = vec![];
+        for i in 0..12 {
+            let end = 10003 + i;
+            let revision = 1 + i as i64;
+            let slice = Slice {
+                id: "a".into(),
+                revision,
+                end,
+            };
+            let start = Instant::now();
+            let mut tail: Vec<Value> =
+                serde_json::from_str(&page(&db, b"p", &slice).unwrap()).unwrap();
+            opens.push(start.elapsed());
+            assert_eq!(tail.len(), 40);
+            assert_eq!(tail[39]["id"], (end - 1).to_string());
+            tail.push(make(end));
+            let update = json!({"id":"a","turns":tail}).to_string();
+            let start = Instant::now();
+            assert_eq!(
+                write(&mut db, b"p", "a", revision, Some(update), end - 40).unwrap(),
+                Some(revision + 1)
+            );
+            writes.push(start.elapsed());
+            drop(db);
+            db = connect(&path).unwrap();
+            let header = directory(&mut db, b"p", 0).unwrap();
+            let meta: Value = serde_json::from_str(header[0].body.as_ref().unwrap()).unwrap();
+            assert_eq!(meta["offset"], end + 1);
+        }
+        writes.sort();
+        opens.sort();
+        eprintln!(
+            "12 reopens, page p50 {:?} max {:?}, append p50 {:?} max {:?}",
+            (opens[5] + opens[6]) / 2,
+            opens[11],
+            (writes[5] + writes[6]) / 2,
+            writes[11]
+        );
+        let raw: String = db
+            .query_row("SELECT body FROM history", [], |r| r.get(0))
+            .unwrap();
+        let final_chat = parse(&raw, "a").unwrap();
+        assert_eq!(final_chat.turns.len(), 10015);
+        for (i, t) in final_chat.turns.iter().enumerate() {
+            assert_eq!(turn(t).unwrap(), make(i));
+        }
+        assert_eq!(
+            db.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))
+                .unwrap(),
+            "ok"
+        );
         drop(db);
         fs::remove_file(path).unwrap();
     }

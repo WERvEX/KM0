@@ -365,6 +365,7 @@ try {
   await click("查看更早记录（剩余 15 条）");
   await page.getByText("done 0", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem("km0:native:1:/repo")), null);
+  await page.clock.install();
   // A cold reopen should fetch one 40-turn page. A search outside it must
   // still jump to the correct record before we exercise the conflict path.
   await page.reload();
@@ -378,23 +379,30 @@ try {
   await click("回到最新消息");
   await search.press("Escape");
   const other = { id: "other", turns: [{ id: "other", text: "another", answer: "third", steps: [] }] };
-  const insert = async (t, revision) =>
+  const insert = async (t, revision, focus = true) =>
     page.evaluate(
-      ({ t, revision }) => {
+      ({ t, revision, focus }) => {
         const rows = JSON.parse(localStorage.getItem("mock-db"));
         localStorage.setItem(
           "mock-db",
           JSON.stringify([{ id: t.id, body: JSON.stringify(t), revision }, ...rows.filter((r) => r.id !== t.id)]),
         );
-        window.dispatchEvent(new Event("focus"));
+        if (focus) window.dispatchEvent(new Event("focus"));
       },
-      { t, revision },
+      { t, revision, focus },
     );
-  await insert(other, 2);
+  // Simulate a sleeping laptop. The elapsed intervals must not all replay.
+  const reads = () => page.evaluate(() => window.calls.filter((c) => c === "read_history").length);
+  const beforeSleep = await reads();
+  await insert(other, 2, false);
+  await page.clock.fastForward(48 * 60 * 60 * 1000);
   await page.getByRole("button", { name: "another", exact: true }).waitFor();
+  assert((await reads()) - beforeSleep <= 2);
   await page.getByLabel("消息", { exact: true }).fill("local draft");
   const beforeConflict = await page.evaluate(() => window.calls.filter((c) => c === "chat").length);
   await insert({ ...legacy, archived: true }, 3);
+  await page.clock.fastForward(24 * 60 * 60 * 1000);
+  assert.equal(await message.inputValue(), "local draft");
   await page.getByLabel("消息", { exact: true }).press("Enter");
   await page
     .getByRole("alert")

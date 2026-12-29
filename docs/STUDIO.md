@@ -268,6 +268,14 @@ KM0_CHROMIUM=/usr/bin/chromium node apps/studio/desktop-smoke.mjs
 node --experimental-strip-types --test apps/studio/scores.test.mjs
 ```
 
+桌面入口的 Chromium 回归会把页面时钟快进 48 小时，检查恢复同步时不会积压大量查询，再快进 24 小时验证草稿与跨窗口冲突保护。这是受控时钟测试。要单独测量本机 SQLite 历史写入，可执行以下命令。
+
+```sh
+cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml history_endurance -- --ignored --nocapture
+```
+
+测试从 10,003 轮对话开始，连续追加 12 次，每次关闭数据库再打开，最后逐条核对和检查数据库完整性。输出索引、读取最近 40 轮及追加写入的耗时。常规追加会复用原 JSON 中未展开的内容，仍需重写整条会话。耗时受构建模式、磁盘和负载影响。
+
 Linux 还可在安装 xvfb、xauth、xdotool、xclip、python3-xlib 与 dbus 后运行以下原生检查。脚本在独立临时目录中初始化 Git 仓库，启动真实 WebKit 窗口，输入 /status，在未发送时尝试关闭，按 Esc 返回并发送保留的草稿。随后核对 SQLite 中保留的 121 轮旧记录、新回复和正常关闭。Windows CI 另用唯一项目目录验证 WebView 已通过 IPC 初始化对应项目数据库，检查窗口响应和正常退出。
 
 Windows 的 webview2.py 在临时 Git 项目中启动发行构建。通过 Windows UI Automation 访问 WebView2 的无障碍控件并发送键盘输入，无需打开调试端口。脚本发送 /status，正常关闭再打开，检查回复仍可见。随后使用临时 Claude CLI 替身生成修改和新增提案，通过键盘逐文件查看差异、确认写入并撤销，逐字节比对结果。测试脚本与替身均不打入安装包。
