@@ -2,92 +2,72 @@
 import json
 import os
 from pathlib import Path
-from http.client import HTTPConnection
+
 import subprocess
 import tempfile
 import time
 
 
-from playwright.sync_api import sync_playwright
+from pywinauto import Desktop, keyboard
 
 
-def exercise(driver, binary, repo, env, restart):
-    # Use the browser's own port allocation and a clean profile for each
-    # launch. A restored reply must come from Studio's SQLite database.
-    profile = repo.parent / ("restart" if restart else "initial")
-    env["WEBVIEW2_USER_DATA_FOLDER"] = str(profile)
-    env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=0"
+def exercise(binary, repo, env, restart):
+    env["WEBVIEW2_USER_DATA_FOLDER"] = str(repo.parent / ("restart" if restart else "initial"))
     process = subprocess.Popen([binary], cwd=repo, env=env)
     try:
-        deadline = time.monotonic() + 45
-        endpoint = None
-        while not endpoint and time.monotonic() < deadline:
-            if process.poll() is not None:
-                raise RuntimeError("Studio exited before WebView2 connected")
-            time.sleep(0.25)
-            for marker in profile.glob("**/DevToolsActivePort"):
-                lines = marker.read_text().splitlines()
-                if len(lines) < 2:
-                    continue
-                for host in ("127.0.0.1", "::1"):
-                    conn = HTTPConnection(host, int(lines[0]), timeout=0.5)
-                    try:
-                        conn.request("GET", "/json/list")
-                        if any(t["type"] == "page" for t in json.load(conn.getresponse())):
-                            address = "[::1]" if host == "::1" else host
-                            endpoint = f"ws://{address}:{lines[0]}{lines[1]}"
-                            break
-                    except OSError:
-                        pass
-                    finally:
-                        conn.close()
-        if not endpoint:
-            subprocess.run(["pwsh", "-NoProfile", "-Command",
-                            "Get-CimInstance Win32_Process -Filter 'Name=\"msedgewebview2.exe\"' | "
-                            "ForEach-Object {if ($_.CommandLine -match '--remote-debugging-port=([0-9]+)') "
-                            "{Write-Host 'WebView2 port flag' $Matches[1]}}"])
-            raise RuntimeError("No loopback WebView2 endpoint in temporary profile")
-        browser = driver.chromium.connect_over_cdp(endpoint, timeout=15000)
-        print("WebView2 CDP", browser.version)
-        page = browser.contexts[0].pages[0]
-        page.set_default_timeout(15000)
-        message = page.get_by_label("消息", exact=True)
-        message.wait_for()
+        window = Desktop(backend="uia").window(process=process.pid, title="KM0 Studio")
+        window.wait("visible", timeout=45)
+        window.set_focus()
+
+        def find(name, partial=False):
+            until = time.monotonic() + 20
+            while time.monotonic() < until:
+                for item in window.descendants():
+                    title = item.element_info.name
+                    if (name in title if partial else title == name) and item.is_enabled():
+                        return item
+                time.sleep(0.25)
+            raise RuntimeError(f"Missing UI Automation control {name}")
+
+        def press(name, keys="{ENTER}"):
+            find(name).set_focus()
+            time.sleep(0.2)
+            keyboard.send_keys(keys, pause=0.08, with_spaces=True)
+            time.sleep(0.4)
+
+        find("消息")
         if not restart:
-            message.fill("/status")
-            message.press("Enter")
-        page.locator("article section").filter(has_text="visible.txt").first.wait_for()
+            press("消息", "/status{ENTER}")
+        find("visible.txt", partial=True)
         print("Git reply visible", "after restart" if restart else "after submit")
         if restart:
-            def button(name):
-                return page.get_by_role("button", name=name, exact=True)
-
-            button("修改文件").click()
-            page.get_by_label("文件操作").select_option("mixed")
-            page.get_by_label("文件路径", exact=True).fill("a.txt")
-            page.get_by_label("新增文件路径").fill("b.txt")
-            message.fill("joint fixture")
-            message.press("Enter")
-            for name in ("a.txt", "b.txt"):
-                button(f"查看 {name} 差异").press("Enter")
-                page.locator("details[data-file][open]").filter(has_text=name).locator("pre").wait_for()
+            press("修改文件")
+            press("文件操作", "{HOME}{DOWN}{DOWN}")
+            press("文件路径", "a.txt")
+            press("新增文件路径", "b.txt")
+            press("消息", "joint fixture{ENTER}")
+            for name, line in (("a.txt", "changed"), ("b.txt", "added")):
+                press(f"查看 {name} 差异")
+                find(line, partial=True)
             a, b = repo / "a.txt", repo / "b.txt"
             assert a.read_bytes() == ORIGINAL and not b.exists()
-            button("确认修改并新增").press("Enter")
-            button("撤销本次写入").wait_for()
+            press("确认修改并新增")
+            find("撤销本次写入")
             assert a.read_bytes() == UPDATED and b.read_bytes() == CREATED
-            button("撤销本次写入").press("Enter")
-            button("确认恢复").press("Enter")
-            button("撤销本次写入").wait_for(state="detached")
+            press("撤销本次写入")
+            press("确认恢复")
+            for _ in range(100):
+                if a.read_bytes() == ORIGINAL and not b.exists():
+                    break
+                time.sleep(0.1)
             assert a.read_bytes() == ORIGINAL and not b.exists()
             print("Verified keyboard diff, mixed apply and exact undo")
-        browser.close()
         subprocess.run(["pwsh", "-NoProfile", "-Command",
                         f"if (!(Get-Process -Id {process.pid}).CloseMainWindow()) {{exit 1}}"], check=True)
         assert process.wait(timeout=20) == 0
     except Exception:
-        if "page" in locals() and not page.is_closed():
-            print(page.locator("body").inner_text()[-1800:])
+        if "window" in locals() and window.exists():
+            print([(c.element_info.control_type, c.element_info.name[:80]) for c in window.descendants()][-80:])
         raise
     finally:
         if process.poll() is None:
@@ -99,7 +79,7 @@ ORIGINAL = b"old\r\n"
 UPDATED = b"changed\r\n"
 CREATED = b"added\n"
 binary = Path("apps/studio/src-tauri/target/release/km0-studio.exe").resolve(strict=True)
-with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, sync_playwright() as driver:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     root = Path(tmp)
     repo = root / "sample repo"
     repo.mkdir()
@@ -123,4 +103,4 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, sync_playwr
                      + json.dumps(json.dumps(reply)) + ')}')
     env = dict(os.environ, KM0_PROFILES=str(config), PATH=tmp + os.pathsep + os.environ["PATH"])
     for restart in (False, True):
-        exercise(driver, binary, repo, env, restart)
+        exercise(binary, repo, env, restart)
