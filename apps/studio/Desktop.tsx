@@ -184,6 +184,12 @@ function Workspace({
   save: (s: Settings) => void;
   store: HistoryStore;
 }) {
+  const [installing, setInstalling] = useState(false);
+  const installer = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    if (installing) installer.current?.showModal();
+    else installer.current?.close();
+  }, [installing]);
   const [writing, markWriting] = useState(false);
   const [threads, render] = useState(store.list);
   const [storageWarning, storageError] = useState(store.warning);
@@ -858,8 +864,12 @@ function Workspace({
           )}{" "}
         </nav>
         <Updates
+          installing={setInstalling}
           blocked={
             !!(
+              editing ||
+              note ||
+              remote ||
               resumable.length ||
               writing ||
               draft ||
@@ -1997,10 +2007,14 @@ function Workspace({
         )}
         <div role="status">{notice}</div>
       </dialog>
+      <dialog ref={installer} aria-label="正在安装更新" onCancel={(e) => e.preventDefault()}>
+        <h3>正在安装 Studio 更新</h3>
+        <p role="status">请完成系统安装提示，安装结束前保持此窗口打开。</p>
+      </dialog>
       <CloseGuard
         store={store}
         running={!!running}
-        working={!!(running || searching || loading || deciding || remote)}
+        working={!!(installing || running || searching || loading || deciding || remote)}
         stop={cancel}
         risks={[
           ...(draft || path !== null || drafts.current.size ? ["尚未发送的消息和文件选择（含其他对话）"] : []),

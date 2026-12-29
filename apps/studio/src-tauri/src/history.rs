@@ -31,8 +31,13 @@ fn connect(path: &Path) -> Result<Connection> {
             .map_err(|e| e.to_string())?;
     }
     let db = Connection::open(path).map_err(|e| e.to_string())?;
+    // The history lives under app-local data, even for projects on a network drive.
+    // WAL lets page/search readers keep their snapshot while a window commits.
+    // Keep durable commits and bound writer contention on slow Windows volumes.
     db.execute_batch(
-        "PRAGMA busy_timeout=5000;
+        "PRAGMA busy_timeout=12000;
+        PRAGMA journal_mode=WAL;
+        PRAGMA synchronous=FULL;
         PRAGMA secure_delete=ON;
         CREATE TABLE IF NOT EXISTS projects(project BLOB PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS history(
@@ -233,6 +238,50 @@ mod tests {
         );
         assert!(pages::directory(&mut db, b"q", 0).unwrap().is_empty());
         drop(db);
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn reader_keeps_snapshot_while_another_window_commits() {
+        let path = std::env::temp_dir().join(format!("studio-snapshot-{}.db", std::process::id()));
+        let mut writer = connect(&path).unwrap();
+        let mut reader = connect(&path).unwrap();
+        let body = |v: &str| {
+            serde_json::json!({"id":"a","turns":[{"id":"a","text":v,"steps":[]}]}).to_string()
+        };
+        read(
+            &mut writer,
+            b"p",
+            0,
+            Some(vec![Entry {
+                id: "a".into(),
+                body: body("old"),
+            }]),
+        )
+        .unwrap();
+        let snapshot = reader.transaction().unwrap();
+        let get = |c: &Connection| {
+            c.query_row(
+                "SELECT revision FROM history WHERE project=? AND id='a'",
+                [b"p"],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap()
+        };
+        assert_eq!(get(&snapshot), 1);
+        writer
+            .busy_timeout(std::time::Duration::from_millis(100))
+            .unwrap();
+        assert_eq!(
+            write(&mut writer, b"p", "a", 1, Some(body("new")), 0).unwrap(),
+            Some(2)
+        );
+        assert_eq!(get(&snapshot), 1);
+        snapshot.commit().unwrap();
+        assert_eq!(get(&reader), 2);
+        assert_eq!(write(&mut reader, b"p", "a", 1, None, 0).unwrap(), None);
+        drop(reader);
+        drop(writer);
         fs::remove_file(path).unwrap();
     }
 

@@ -13,7 +13,7 @@ function automatic() {
   }
 }
 
-export function Updates({ blocked }: { blocked: boolean }) {
+export function Updates({ blocked, installing }: { blocked: boolean; installing: (active: boolean) => void }) {
   const [info, show] = useState<Info>();
   const [release, offer] = useState<Release>();
   const [busy, lock] = useState(false);
@@ -23,6 +23,10 @@ export function Updates({ blocked }: { blocked: boolean }) {
   const [confirm, ask] = useState(false);
   const [auto, toggle] = useState(automatic);
   const checked = useRef(false);
+  useEffect(() => {
+    if (blocked) ask(false);
+  }, [blocked]);
+
   const check = useCallback(async () => {
     checked.current = true;
     lock(true);
@@ -59,7 +63,7 @@ export function Updates({ blocked }: { blocked: boolean }) {
     };
   }, [check]);
   async function proceed() {
-    if (!release) return;
+    if (!release || busy || (ready && blocked)) return;
     if (ready && !confirm) {
       ask(true);
       return;
@@ -68,7 +72,12 @@ export function Updates({ blocked }: { blocked: boolean }) {
     report(ready ? "正在安装…" : "下载并验证签名中…");
     try {
       if (ready) {
-        await invoke("install_update", { version: release[0] });
+        installing(true);
+        try {
+          await invoke("install_update", { version: release[0] });
+        } finally {
+          installing(false);
+        }
         offer(undefined);
         report("已安装，请重新启动 Studio");
       } else {
@@ -143,7 +152,7 @@ export function Updates({ blocked }: { blocked: boolean }) {
                 </details>
               )}
               {ready && blocked ? (
-                <p>请先处理本窗口的草稿、任务、待审修改或保存问题。</p>
+                <p>请先处理本窗口的草稿、项目记忆、任务、待审修改或保存问题。</p>
               ) : (
                 confirm && <p>请关闭其他 Studio 窗口。安装后需手动重新打开，重启后无法撤销上次写入。</p>
               )}

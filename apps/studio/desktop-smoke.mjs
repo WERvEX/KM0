@@ -117,7 +117,9 @@ try {
             window.interrupt();
             return;
           case "install_update":
-            return;
+            return new Promise((resolve) => {
+              window.finishInstall = resolve;
+            });
           case "checkpoint_file":
             window.deleted = !args.save;
             return;
@@ -209,7 +211,21 @@ try {
   await click("取消");
   assert(!(await page.evaluate(() => window.calls)).includes("install_update"));
   await click("安装更新");
+  await message.fill("changed after confirmation");
+  await page.getByRole("button", { name: "确认安装" }).waitFor({ state: "detached" });
+  await message.fill("");
+  await click("安装更新");
   await click("确认安装");
+  const installing = page.getByRole("dialog", { name: "正在安装更新" });
+  await installing.waitFor();
+  await page.keyboard.press("Escape");
+  assert(await installing.isVisible());
+  await page.evaluate(() => window.closeTest());
+  await page.getByRole("dialog", { name: "关闭工作区" }).waitFor();
+  assert(await page.getByRole("button", { name: "确认关闭" }).isDisabled());
+  await click("返回工作区");
+  await page.evaluate(() => window.finishInstall());
+  await installing.waitFor({ state: "detached" });
   await page.getByText("已安装，请重新启动 Studio").waitFor();
   await page.locator(".studio-updates summary").click();
   await page

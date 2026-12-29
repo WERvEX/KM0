@@ -826,7 +826,12 @@ fn watch_close(guard: State<CloseHandler>, events: Channel<()>) {
 
 #[tauri::command]
 async fn finish_close(window: tauri::Window, desktop: State<'_, Desktop>) -> Result<(), String> {
-    if desktop.active.lock().unwrap().is_some() {
+    if desktop
+        .active
+        .try_lock()
+        .map_err(|_| "请等待当前操作完成")?
+        .is_some()
+    {
         return Err("请先停止正在运行的任务".into());
     }
     window.destroy().map_err(|e| e.to_string())

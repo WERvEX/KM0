@@ -287,7 +287,7 @@ fn verify_debian_preview() {
     let app = test_app();
     let key = std::env::var("KM0_FIXTURE_PUBLIC").unwrap();
     let signature = std::env::var("KM0_FIXTURE_SIGNATURE").unwrap();
-    let mut package = std::fs::read(std::env::var("KM0_FIXTURE_DEB").unwrap()).unwrap();
+    let package = std::fs::read(std::env::var("KM0_FIXTURE_DEB").unwrap()).unwrap();
     assert!(package.starts_with(b"!<arch>\n"));
     let source = Url::parse("https://studio.example.invalid/updates.json").unwrap();
     let check = |version: &str, host: &str| {
@@ -311,8 +311,16 @@ fn verify_debian_preview() {
             .verify(&package)
             .is_err()
     );
-    package.pop();
-    assert!(update.verify(&package).is_err());
+    let root = std::env::current_dir().unwrap();
+    let tools = root.join("tools");
+    assert_eq!(std::env::var_os("PATH").unwrap(), tools.as_os_str());
+    assert!(tools.join("pkexec").is_file());
+    assert_eq!(bundle_type(), Some(BundleType::Deb));
+    let handoff = root.join("handoff");
+    assert!(update.install(&package[..package.len() - 1]).is_err());
+    assert!(!handoff.exists());
+    update.install(&package).unwrap();
+    assert!(handoff.exists());
 }
 
 #[cfg(all(test, target_os = "linux"))]
