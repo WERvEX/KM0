@@ -105,10 +105,10 @@ impl Desktop {
         }
     }
     fn cancel(&self, id: Option<&str>) {
-        if let Some((key, flag)) = self.active.lock().unwrap().as_ref() {
-            if id.is_none_or(|id| key == id) {
-                flag.store(true, Ordering::Release);
-            }
+        if let Some((key, flag)) = self.active.lock().unwrap().as_ref()
+            && id.is_none_or(|id| key == id)
+        {
+            flag.store(true, Ordering::Release);
         }
     }
 }
@@ -172,7 +172,7 @@ struct Request {
 
 enum Outcome {
     Answer(String, Option<routing::Route>),
-    Review(Pending),
+    Review(Box<Pending>),
 }
 
 impl Request {
@@ -186,7 +186,7 @@ impl Request {
         );
         let proposal =
             km0::edit::Target::for_operation(project, &paths, self.operation)?.deletion()?;
-        Ok(Outcome::Review(Pending {
+        Ok(Outcome::Review(Box::new(Pending {
             route: None,
             batch: false,
             native: false,
@@ -198,7 +198,7 @@ impl Request {
             author: String::new(),
             request: self.question.clone(),
             proposal,
-        }))
+        })))
     }
 
     fn execute(
@@ -351,7 +351,7 @@ impl Request {
             } else {
                 None
             };
-            return Ok(Outcome::Review(Pending {
+            return Ok(Outcome::Review(Box::new(Pending {
                 route,
                 batch: self.batch,
                 native: self.native,
@@ -363,7 +363,7 @@ impl Request {
                 author: id.to_owned(),
                 request: self.question.clone(),
                 proposal,
-            }));
+            })));
         }
         if let Some(id) = &self.selected {
             let profile = config.get(id)?;
@@ -641,7 +641,7 @@ async fn chat(
                 answer: proposal.summary.clone(),
                 changes: proposal.changes.clone(),
             };
-            *desktop.proposal.lock().unwrap() = Some(pending);
+            *desktop.proposal.lock().unwrap() = Some(*pending);
             Ok(reply)
         }
     }
@@ -809,6 +809,22 @@ async fn doctor() -> Result<Vec<km0::ToolInfo>, String> {
         .map_err(|e| e.to_string())
 }
 
+#[derive(Default)]
+struct CloseHandler(Mutex<Option<Channel<()>>>);
+
+#[tauri::command]
+fn watch_close(guard: State<CloseHandler>, events: Channel<()>) {
+    *guard.0.lock().unwrap() = Some(events);
+}
+
+#[tauri::command]
+async fn finish_close(window: tauri::Window, desktop: State<'_, Desktop>) -> Result<(), String> {
+    if desktop.active.lock().unwrap().is_some() {
+        return Err("请先停止正在运行的任务".into());
+    }
+    window.destroy().map_err(|e| e.to_string())
+}
+
 fn main() {
     let Some(project) = startup::resolve().expect("无法打开项目目录") else {
         return;
@@ -816,6 +832,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updates::Cache::default())
+        .manage(CloseHandler::default())
         .setup(move |app| {
             let external = env::var_os("KM0_PROFILES");
             let file = external
@@ -844,6 +861,17 @@ fn main() {
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let guard = window.state::<CloseHandler>();
+                if guard
+                    .0
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .is_some_and(|channel| channel.send(()).is_ok())
+                {
+                    api.prevent_close();
+                    return;
+                }
                 let desktop = window.state::<Desktop>();
                 if desktop.active.lock().unwrap().is_some() {
                     api.prevent_close();
@@ -860,6 +888,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             startup::open_project,
+            watch_close,
+            finish_close,
             history::read_history,
             history::write_history,
             updates::update_info,

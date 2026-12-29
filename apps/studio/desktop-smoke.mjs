@@ -54,6 +54,12 @@ try {
           }
           case "harness_version":
             return "1.2.3";
+          case "watch_close":
+            window.closeTest = () => args.events.onmessage(null);
+            return;
+          case "finish_close":
+            window.finished = true;
+            return;
           case "settings":
             if (localStorage.getItem("broken-config")) return { ...settings, config: null, profile_error: "bad JSON" };
             return settings;
@@ -146,6 +152,11 @@ try {
   await click("下载更新");
   const message = page.getByLabel("消息", { exact: true });
   await message.fill("unfinished");
+  await page.evaluate(() => window.closeTest());
+  await page.getByText(/尚未发送的消息/).waitFor();
+  await click("返回工作区");
+  assert.equal(await message.inputValue(), "unfinished");
+  assert(!(await page.evaluate(() => window.finished)));
   assert(await page.getByRole("button", { name: "安装更新", exact: true }).isDisabled());
   await message.fill("");
   await click("安装更新");
@@ -324,6 +335,8 @@ try {
   await page.getByText("从磁盘重新载入配置").click();
   await click("确认重新载入");
   await page.locator("dialog[open]").waitFor({ state: "detached" });
+  await page.evaluate(() => window.closeTest());
+  await page.waitForFunction(() => window.finished);
   assert.deepEqual(errors, []);
   console.log("Studio desktop IPC smoke passed");
 } finally {

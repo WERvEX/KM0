@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CloseGuard } from "./CloseGuard";
 import { FilePicker } from "./FilePicker";
 import { freshId, HistoryStore } from "./history";
 import { Mark } from "./Mark";
@@ -1934,6 +1935,20 @@ function Workspace({
         )}
         <div role="status">{notice}</div>
       </dialog>
+      <CloseGuard
+        store={store}
+        running={!!running}
+        working={!!(running || searching || loading || deciding || remote)}
+        stop={cancel}
+        risks={[
+          ...(draft || path !== null || drafts.current.size ? ["尚未发送的消息和文件选择（含其他对话）"] : []),
+          ...(preview ? ["尚未暂存的待审提案"] : []),
+          ...(resumable.length ? [`${resumable.length} 组内存恢复点中未保存到磁盘的进度`] : []),
+          ...(undoId ? ["上次写入的撤销机会"] : []),
+          ...(note ? ["未提交的项目记忆"] : []),
+          ...(editing ? ["智能体面板中未保存的更改"] : []),
+        ]}
+      />
       <dialog ref={removeDialog} aria-label="确认移除本地对话">
         <h3>移除这段归档对话？</h3>
         <p>{chat?.turns[0]?.text.slice(0, 100)}</p>

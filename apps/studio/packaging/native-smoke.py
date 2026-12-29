@@ -36,6 +36,20 @@ def wait_for(db, project, process=None, message=False):
     raise RuntimeError("Timed out waiting for Studio project initialization or the Git reply")
 
 
+def request_close(window):
+    # Use the window manager protocol. xdotool windowclose destroys the X window.
+    from Xlib import X, display, protocol
+    server = display.Display()
+    try:
+        target = server.create_resource_object("window", int(window))
+        target.send_event(protocol.event.ClientMessage(
+            window=target, client_type=server.intern_atom("WM_PROTOCOLS"),
+            data=(32, [server.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0])))
+        server.sync()
+    finally:
+        server.close()
+
+
 def linux(binary):
     if not os.environ.get("DISPLAY") or "xvfb-run" not in os.environ.get("XAUTHORITY", ""):
         raise RuntimeError("Run inside a dedicated xvfb-run session")
@@ -57,9 +71,19 @@ def linux(binary):
             time.sleep(0.25)
             subprocess.run(["xdotool", "type", "--delay", "95", "/status"], check=True)
             time.sleep(0.25)
+            request_close(window)
+            time.sleep(0.8)
+            if process.poll() is not None:
+                raise RuntimeError("Studio discarded an unsent draft on close")
+            subprocess.run(["xdotool", "key", "Escape"], check=True)
+            time.sleep(0.35)
             subprocess.run(["xdotool", "key", "Return"], check=True)
             wait_for(db, project, process, message=True)
-            print("Verified native Linux WebView, Git reply and persisted conversation")
+            time.sleep(0.4)
+            request_close(window)
+            if process.wait(timeout=12) != 0:
+                raise RuntimeError("Studio did not exit normally")
+            print("Verified native Linux WebView, draft protection, Git reply, persistence and normal exit")
         finally:
             process.terminate()
             try:
