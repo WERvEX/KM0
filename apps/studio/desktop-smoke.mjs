@@ -74,8 +74,12 @@ try {
             return;
           case "resumable":
             return true;
+          case "decide":
+            return { decision: "已放弃", report: null };
           case "chat": {
             window.request = args.request;
+            if (args.request.question.includes("feedback probe"))
+              return { answer: "checked", changes: [], route: null };
             if (!args.request.resume) {
               if (args.request.autoCheckpoint) args.events.onmessage({ phase: "checkpoint" });
               args.events.onmessage({ phase: "batch", task: 1, state: "done", profile: "lead" });
@@ -88,9 +92,28 @@ try {
               [2, "done"],
               [1, "done"],
             ]) {
-              args.events.onmessage({ phase: "batch", task, state, profile: "lead", reason: "fixture" });
+              const lead = { id: "lead", agent: "Codex", model: "fixture", harness_version: "1.2.3" };
+              const credit = {
+                kind: "edit",
+                lead,
+                workers: [{ ...lead, id: `worker${task}` }],
+                score: null,
+                samples: 0,
+              };
+              args.events.onmessage({
+                phase: "batch",
+                task,
+                state,
+                profile: "lead",
+                reason: "fixture",
+                credit: state === "done" ? credit : null,
+              });
             }
-            return { answer: "reviewed", changes: [], route: null };
+            return {
+              answer: "reviewed",
+              changes: [{ operation: "edit", name: "a.py", diff: "--- a\n+++ b\n+1\n" }],
+              route: null,
+            };
           }
           default:
             throw Error(cmd);
@@ -162,6 +185,19 @@ try {
   assert(!req.autoCheckpoint);
   assert(req.resume && req.replan && req.batch && req.localBatch && req.native);
   assert.equal(await page.locator(".dispatch [data-state=done]").count(), 2);
+  assert.equal(await page.getByText("逐项评价分工").count(), 0);
+  await click("放弃");
+  await page.getByText("逐项评价分工").click();
+  await click("任务 1 有帮助");
+  await click("任务 2 需改进");
+  await click("撤销任务 1 评价");
+  await message.fill("feedback probe");
+  await message.press("Enter");
+  await page.getByText("checked", { exact: true }).waitFor();
+  const votes = await page.evaluate(() => window.request.votes);
+  assert.equal(votes.length, 1);
+  assert.equal(votes[0].route.workers[0].id, "worker2");
+  assert.equal(votes[0].accepted, false);
   const archive = async () => {
     await click("归档对话");
     await click("归档 1");

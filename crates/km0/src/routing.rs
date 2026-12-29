@@ -205,6 +205,21 @@ impl Route {
         config.get(&config.primary)
     }
 }
+/// Attribution for a separately rated batch assignment. No inferred
+/// timing, quality, or credit for the batch as a whole.
+pub(crate) fn task_credit(config: &Config, worker: &str) -> Result<Route> {
+    Ok(Route {
+        lead: identity(config, &config.primary)?,
+        workers: vec![identity(config, worker)?],
+        kind: Kind::Edit,
+        score: None,
+        samples: 0,
+        candidates: vec![],
+        elapsed_ms: None,
+        failed: false,
+    })
+}
+
 pub fn edit_route(
     config: &Config,
     votes: &[Vote],

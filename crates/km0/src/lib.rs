@@ -105,6 +105,7 @@ pub enum Stage {
         profile: String,
     },
     Batch {
+        credit: Option<Box<routing::Route>>,
         profile: String,
         reason: String,
         task: usize,

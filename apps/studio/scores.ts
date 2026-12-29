@@ -1,3 +1,4 @@
+import type { Thread } from "./Desktop";
 export type Profile = {
   prior?: number;
   harness_version?: string;
@@ -62,4 +63,51 @@ export function importScores(
   });
   if (!count) throw new Error("没有匹配的已启用配置，请核对 CLI、版本和模型 ID");
   return { next, count };
+}
+
+type RecordedTurn = Thread["turns"][number];
+type VoteSource = Pick<RecordedTurn, "ratedAt" | "accepted" | "finishedAt" | "route">;
+
+// Mirror routing::evidence. A revised rating and the latest execution can
+// occupy different windows. Keep their union and preserve stable tie order.
+export function recentVotes(threads: Thread[]) {
+  const groups = new Map<string, VoteSource[]>();
+  function include(item: VoteSource) {
+    const r = item.route;
+    const worker = r?.workers?.[0];
+    if (!r?.lead || !worker || r.workers.length !== 1 || (item.accepted === undefined && r.elapsed_ms == null)) return;
+    const key = JSON.stringify([r.kind, ...[r.lead, worker].map((i) => [i.id, i.agent, i.model, i.harness_version])]);
+    let bucket = groups.get(key);
+    if (!bucket) {
+      bucket = [];
+      groups.set(key, bucket);
+    }
+    bucket.push(item);
+  }
+  for (const c of threads)
+    for (const turn of c.turns) {
+      include(turn);
+      if (turn.batch && turn.decision && !turn.error)
+        for (const s of turn.steps) {
+          if (s.credit && s.accepted !== undefined)
+            include({ route: s.credit, accepted: s.accepted, ratedAt: s.ratedAt });
+        }
+    }
+  const result: VoteSource[] = [];
+  for (const bucket of groups.values()) {
+    bucket.sort((a, b) => (a.ratedAt ?? 0) - (b.ratedAt ?? 0));
+    const ratings = bucket.filter((v) => v.accepted !== undefined && !v.route?.failed).slice(-20);
+    const calls = bucket
+      .filter((v) => v.route?.elapsed_ms != null)
+      .reverse()
+      .sort((a, b) => (a.finishedAt ?? 0) - (b.finishedAt ?? 0))
+      .slice(-20);
+    const keep = new Set([...ratings, ...calls]);
+    for (const item of bucket) if (keep.has(item)) result.push(item);
+  }
+  return result.map(({ route, accepted, finishedAt }) => ({
+    route: { ...route, candidates: undefined },
+    accepted,
+    finished_at: finishedAt ?? 0,
+  }));
 }

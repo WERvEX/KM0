@@ -29,10 +29,14 @@ import { Mark } from "./Mark";
 import { Profiles, type Settings } from "./Profiles";
 import { Elapsed, Pulse } from "./Pulse";
 import { Highlight, SearchBox, SearchResults } from "./Search";
+import { recentVotes } from "./scores";
 import { Updates } from "./Updates";
 
 const batchStates = { reused: "沿用已完成结果", done: "已完成", running: "执行中", failed: "未完成" };
 type Stage = {
+  credit?: Routing;
+  accepted?: boolean;
+  ratedAt?: number;
   state?: keyof typeof batchStates;
   task?: number;
   phase:
@@ -698,21 +702,7 @@ function Workspace({
         operation: turn.operation,
         native: grouped || (sendingFile && native),
         team: canTeam && team,
-        votes:
-          local || (!retry && ((sendingFile && !native) || selected))
-            ? []
-            : threads
-                .flatMap((c) => c.turns)
-                .filter(
-                  (t) =>
-                    t.route && t.route.workers.length === 1 && (t.accepted !== undefined || t.route.elapsed_ms != null),
-                )
-                .sort((a, b) => (a.ratedAt ?? 0) - (b.ratedAt ?? 0))
-                .map(({ route, accepted, finishedAt }) => ({
-                  route: { ...route, candidates: undefined },
-                  accepted,
-                  finished_at: finishedAt ?? 0,
-                })),
+        votes: local || (!retry && ((sendingFile && !native) || selected)) ? [] : recentVotes(threads),
       };
       const { answer, changes, route, author, verdict } = await invoke<{
         author: string | null;
@@ -750,6 +740,14 @@ function Workspace({
       run("");
       stop(false);
     }
+  }
+  function rateTask(turn: Turn, step: Stage, accepted?: boolean) {
+    update(turn.id, (r) => ({
+      ...r,
+      steps: r.steps.map((s) =>
+        s === step ? { ...s, accepted, ratedAt: accepted === undefined ? undefined : Date.now() } : s,
+      ),
+    }));
   }
   async function cancel() {
     cancelled.current = true;
@@ -1279,6 +1277,56 @@ function Workspace({
                           </div>
                         )
                       ) : null}
+                      {t.batch && t.decision && !t.error && t.steps.some((s) => s.credit) && (
+                        <details className="task-ratings">
+                          <summary>逐项评价分工</summary>
+                          <p>每项只计入对应执行者的原生编辑反馈。未评价的任务不计分。</p>
+                          {t.steps
+                            .filter((s) => s.credit)
+                            .sort((a, b) => (a.task ?? 0) - (b.task ?? 0))
+                            .map((s) => (
+                              <div key={s.task} className="task-rating">
+                                <strong>
+                                  任务 {s.task} · {s.profile}
+                                </strong>
+                                <small>{s.reason}</small>
+                                <div className="actions">
+                                  {s.accepted === undefined ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        aria-label={`任务 ${s.task} 有帮助`}
+                                        onClick={() => rateTask(t, s, true)}
+                                      >
+                                        <Check />
+                                        有帮助
+                                      </button>
+                                      <button
+                                        type="button"
+                                        aria-label={`任务 ${s.task} 需改进`}
+                                        onClick={() => rateTask(t, s, false)}
+                                      >
+                                        <X />
+                                        需改进
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span role="status">{s.accepted ? "有帮助" : "需改进"} · 已计入本项目调度</span>
+                                      <button
+                                        type="button"
+                                        aria-label={`撤销任务 ${s.task} 评价`}
+                                        onClick={() => rateTask(t, s)}
+                                      >
+                                        撤销
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                        </details>
+                      )}
                       {(!t.path || (t.route?.kind === "edit" && t.decision && !t.error)) &&
                         t.text !== "/status" &&
                         (t.accepted !== undefined ? (

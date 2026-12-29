@@ -132,6 +132,7 @@ fi
                 if matches!(
                     event,
                     km0::Stage::Batch {
+                        credit: Some(_),
                         state: "reused",
                         task: 2,
                         ..

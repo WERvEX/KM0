@@ -276,6 +276,11 @@ impl Batch {
         if self.config != serde_json::to_vec(config)? {
             return Err("智能体配置已变化，请重新规划".into());
         }
+        let credits = self
+            .tasks
+            .iter()
+            .map(|t| crate::routing::task_credit(config, &t.profile))
+            .collect::<Result<Vec<_>>>()?;
         let stage = |this: &Self, i: usize, state: &'static str| {
             let files = this.tasks[i]
                 .files
@@ -284,6 +289,7 @@ impl Batch {
                 .collect::<Vec<_>>()
                 .join("、");
             progress(Stage::Batch {
+                credit: matches!(state, "done" | "reused").then(|| Box::new(credits[i].clone())),
                 profile: this.tasks[i].profile.clone(),
                 task: i + 1,
                 state,
