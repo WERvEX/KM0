@@ -13,7 +13,8 @@ fn real_session() {
     let project = root.join("repo");
     let cancel = AtomicBool::new(false);
     let run = |prompt, previous| {
-        Request {
+        let streamed = std::cell::RefCell::new(String::new());
+        let result = Request {
             project: &project,
             model: "session",
             previous,
@@ -21,7 +22,11 @@ fn real_session() {
             prompt,
             cancel: &cancel,
         }
-        .run(|_| {})
+        .run(|part| streamed.borrow_mut().push_str(part));
+        if let Ok((_, answer)) = &result {
+            assert_eq!(&streamed.into_inner(), answer);
+        }
+        result
     };
     let (id, first) = run("session one", None).unwrap();
     assert_eq!(first, "first response");

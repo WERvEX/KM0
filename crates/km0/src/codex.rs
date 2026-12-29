@@ -16,11 +16,12 @@ use std::{
 struct Server {
     child: Child,
     messages: Receiver<Value>,
+    outbound: Option<mpsc::SyncSender<Value>>,
     deadline: Instant,
 }
 impl Drop for Server {
     fn drop(&mut self) {
-        self.child.stdin.take();
+        self.outbound.take();
         for _ in 0..12 {
             if matches!(self.child.try_wait(), Ok(Some(_))) {
                 return;
@@ -42,6 +43,20 @@ impl Server {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| format!("Codex App Server 启动失败：{e}"))?;
+        // A stalled App Server can stop draining stdin in the middle of a long
+        // turn. Keep cancellation and timeout checks independent of that pipe.
+        let mut stdin = child.stdin.take().unwrap();
+        let (outbound, requests) = mpsc::sync_channel::<Value>(8);
+        thread::spawn(move || {
+            for value in requests {
+                if writeln!(stdin, "{value}")
+                    .and_then(|()| stdin.flush())
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
         let mut reader = BufReader::new(child.stdout.take().unwrap());
         let (tx, messages) = mpsc::sync_channel(16);
         thread::spawn(move || {
@@ -67,14 +82,16 @@ impl Server {
         Ok(Self {
             child,
             messages,
+            outbound: Some(outbound),
             deadline: Instant::now() + Duration::from_secs(300),
         })
     }
     fn send(&mut self, value: Value) -> Result<()> {
-        let stdin = self.child.stdin.as_mut().ok_or("Codex 已关闭")?;
-        writeln!(stdin, "{value}")?;
-        stdin.flush()?;
-        Ok(())
+        self.outbound
+            .as_ref()
+            .ok_or("Codex 已关闭")?
+            .try_send(value)
+            .map_err(|_| "Codex 输入队列已满或关闭".into())
     }
     fn next(&mut self, cancel: &AtomicBool) -> Result<Value> {
         loop {
@@ -297,6 +314,28 @@ echo '{"method":"turn/completed","params":{"threadId":"abc","turn":{"id":"turn",
         assert_eq!(msg["method"], "turn/interrupt");
         assert_eq!(msg["params"]["turnId"], "turn");
         std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn stalled_prompt_pipe_remains_cancellable() {
+        let cancel = AtomicBool::new(false);
+        let mut cmd = Command::new("/bin/sh");
+        cmd.arg("-c").arg(format!(
+            "{}\nsleep 5",
+            SCRIPT.split("read -r turn").next().unwrap()
+        ));
+        let long = "x".repeat(500 * 1024);
+        let mut req = request(&cancel);
+        req.prompt = &long;
+        let start = Instant::now();
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(250));
+                cancel.store(true, Ordering::Release);
+            });
+            let err = req.execute(&mut cmd, |_| panic!()).unwrap_err();
+            assert!(err.to_string().contains("停止"), "{err}");
+        });
+        assert!(start.elapsed() < Duration::from_secs(3));
     }
     #[test]
     fn mismatched_session_is_rejected_before_question() {

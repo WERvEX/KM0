@@ -56,6 +56,16 @@ class Responses(BaseHTTPRequestHandler):
                 "response": {"id": "r1", "status": "completed", "output": [item]},
             },
         ]
+        if len(calls) >= 4:
+            events[1:1] = [
+                {"type": "response.output_item.added", "output_index": 0,
+                 "item": {**item, "content": [], "status": "in_progress"}},
+                {"type": "response.content_part.added", "output_index": 0, "content_index": 0,
+                 "item_id": item["id"], "part": {"type": "output_text", "text": "", "annotations": []}},
+                *[{"type": "response.output_text.delta", "output_index": 0, "content_index": 0,
+                   "item_id": item["id"], "delta": part}
+                  for part in replies[len(calls) - 1].partition(" ")],
+            ]
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
