@@ -2,33 +2,51 @@
 import json
 import os
 from pathlib import Path
-import socket
+from http.client import HTTPConnection
 import subprocess
 import tempfile
 import time
-from urllib.request import urlopen
+
 
 from playwright.sync_api import sync_playwright
 
 
 def exercise(driver, binary, repo, env, restart):
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    endpoint = f"http://127.0.0.1:{port}"
-    env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={port}"
+    # Use the browser's own port allocation and a clean profile for each
+    # launch. A restored reply must come from Studio's SQLite database.
+    profile = repo.parent / ("restart" if restart else "initial")
+    env["WEBVIEW2_USER_DATA_FOLDER"] = str(profile)
+    env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=0"
     process = subprocess.Popen([binary], cwd=repo, env=env)
     try:
-        for _ in range(120):
+        deadline = time.monotonic() + 45
+        endpoint = None
+        while not endpoint and time.monotonic() < deadline:
             if process.poll() is not None:
                 raise RuntimeError("Studio exited before WebView2 connected")
-            try:
-                with urlopen(endpoint + "/json/list", timeout=1) as response:
-                    if any(t["type"] == "page" for t in json.load(response)):
-                        break
-            except OSError:
-                pass
             time.sleep(0.25)
+            for marker in profile.glob("**/DevToolsActivePort"):
+                lines = marker.read_text().splitlines()
+                if len(lines) < 2:
+                    continue
+                for host in ("127.0.0.1", "::1"):
+                    conn = HTTPConnection(host, int(lines[0]), timeout=0.5)
+                    try:
+                        conn.request("GET", "/json/list")
+                        if any(t["type"] == "page" for t in json.load(conn.getresponse())):
+                            address = "[::1]" if host == "::1" else host
+                            endpoint = f"ws://{address}:{lines[0]}{lines[1]}"
+                            break
+                    except OSError:
+                        pass
+                    finally:
+                        conn.close()
+        if not endpoint:
+            subprocess.run(["pwsh", "-NoProfile", "-Command",
+                            "Get-CimInstance Win32_Process -Filter 'Name=\"msedgewebview2.exe\"' | "
+                            "ForEach-Object {if ($_.CommandLine -match '--remote-debugging-port=([0-9]+)') "
+                            "{Write-Host 'WebView2 port flag' $Matches[1]}}"])
+            raise RuntimeError("No loopback WebView2 endpoint in temporary profile")
         browser = driver.chromium.connect_over_cdp(endpoint, timeout=15000)
         print("WebView2 CDP", browser.version)
         page = browser.contexts[0].pages[0]
@@ -81,7 +99,7 @@ ORIGINAL = b"old\r\n"
 UPDATED = b"changed\r\n"
 CREATED = b"added\n"
 binary = Path("apps/studio/src-tauri/target/release/km0-studio.exe").resolve(strict=True)
-with tempfile.TemporaryDirectory() as tmp, sync_playwright() as driver:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, sync_playwright() as driver:
     root = Path(tmp)
     repo = root / "sample repo"
     repo.mkdir()
@@ -103,7 +121,6 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as driver:
                      'else {const q=require("fs").readFileSync(0,"utf8");'
                      'if(!q.includes("joint fixture"))process.exit(2);console.log('
                      + json.dumps(json.dumps(reply)) + ')}')
-    env = dict(os.environ, KM0_PROFILES=str(config), PATH=tmp + os.pathsep + os.environ["PATH"],
-               WEBVIEW2_USER_DATA_FOLDER=str(root / "webview"))
+    env = dict(os.environ, KM0_PROFILES=str(config), PATH=tmp + os.pathsep + os.environ["PATH"])
     for restart in (False, True):
         exercise(driver, binary, repo, env, restart)
