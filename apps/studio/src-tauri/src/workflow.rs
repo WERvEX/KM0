@@ -40,6 +40,7 @@ fn run_workflow(companions: bool) {
         let file = root.join("memory.json");
         fs::write(&file,json!({"project":root.join("样例 repo"),"port":port,"tenant_id":"studio","namespace":"smoke","user_id":"fixture","api_key":"fixture","allow_write":true}).to_string()).unwrap();
         cmd.env("KM0_TERRACEMEM", file)
+            .env("KM0_TEST_START", env::var_os("KM0_TEST_START").unwrap())
             .env(
                 "KM0_RUNNER",
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -107,12 +108,25 @@ async fn exercise() {
     assert_eq!(settings(state()).unwrap().memory, companions);
     if companions {
         let query = "Studio testing".to_string();
-        assert!(
-            memory::recall(state(), query.clone())
-                .await
-                .unwrap()
-                .is_empty()
+        assert!(memory::recall(state(), query.clone()).await.is_err());
+        assert_eq!(
+            project_files(state()).await.unwrap(),
+            ["calc.py", "tests/test_calc.py"]
         );
+        fs::write(env::var_os("KM0_TEST_START").unwrap(), b"ready").unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        loop {
+            match memory::recall(state(), query.clone()).await {
+                Ok(entries) => {
+                    assert!(entries.is_empty());
+                    break;
+                }
+                Err(error) => {
+                    assert!(std::time::Instant::now() < deadline, "{error}");
+                    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                }
+            }
+        }
         let receipt =
             memory::commit_memory(state(), "Studio testing uses local Git projects.".into())
                 .await

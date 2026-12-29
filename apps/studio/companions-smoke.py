@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
+
 
 HERE = Path(__file__).resolve().parent
 
@@ -23,6 +23,14 @@ def serve(ready):
         listener.bind(("127.0.0.1", 0))
         app = create_app(settings)
         ready.write_text(str(listener.getsockname()[1]))
+        # Keep the port reserved but refuse connections until the same
+        # Studio process has observed an outage and used local Git.
+        for _ in range(1800):
+            if ready.with_name("start").exists():
+                break
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("Studio never requested service startup")
         uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[listener])
 
 
@@ -36,24 +44,18 @@ def smoke():
             env={"HOME": folder, "PATH": "/usr/bin:/bin", "TMPDIR": folder},
         )
         try:
-            client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             for _ in range(150):
                 if process.poll() is not None:
                     raise RuntimeError("TerraceMem exited during startup")
                 if ready.exists() and ready.read_text().isdigit():
                     port = ready.read_text()
-                    try:
-                        with client.open(f"http://127.0.0.1:{port}/health", timeout=1) as response:
-                            if response.status == 200:
-                                break
-                    except OSError:
-                        pass
+                    break
                 time.sleep(0.2)
             else:
                 raise RuntimeError("TerraceMem startup timeout")
             subprocess.run(["cargo", "test", "--locked", "--manifest-path", HERE / "src-tauri/Cargo.toml",
                             "workflow::companions", "--", "--ignored", "--exact", "--nocapture"],
-                           check=True, env=dict(os.environ, KM0_TEST_PORT=port,
+                           check=True, env=dict(os.environ, KM0_TEST_PORT=port, KM0_TEST_START=str(ready.with_name("start")),
                                                 KM0_TEST_PYTHON=sys.executable))
         finally:
             process.terminate()

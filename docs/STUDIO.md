@@ -309,6 +309,8 @@ uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" ../KM0-runner
 "$UV_PROJECT_ENVIRONMENT/bin/python" -B apps/studio/companions-smoke.py
 ```
 
+该检查先让 TerraceMem 的临时端口拒绝连接，确认召回失败时仍能列出本地 Git 文件，再启动内存后端。原 Studio 进程应能恢复召回、写入并读回数据。此流程不验证 PostgreSQL 持久化。
+
 ## 进度估算
 
 Preview 36 的整体重构进度约 95%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
@@ -319,7 +321,7 @@ Preview 36 的整体重构进度约 95%。按以下里程碑的可用程度估�
 | 本机 CLI 与原生工具 | 19 / 20 | 真实账户和更多网关兼容性 |
 | 任务分派与学习 | 19 / 20 | 授权榜单同步与更大样本验证 |
 | 修改与验收 | 19 / 20 | 多文件回退边界、操作系统级隔离 |
-| Runner 与 TerraceMem 可选接入 | 9 / 10 | PostgreSQL 持久化与服务恢复演练 |
+| Runner 与 TerraceMem 可选接入 | 9 / 10 | PostgreSQL 持久化及跨重启恢复 |
 | 发布与兼容性 | 9 / 10 | 生产签名与在线升级、跨日运行验证 |
 
 ## 试用 Rust CLI
