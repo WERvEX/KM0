@@ -217,6 +217,9 @@ function Workspace({
   }, [limit]);
   const [archived, viewArchive] = useState(false);
   const [current, open] = useState(() => threads.find((t) => !t.archived)?.id ?? "");
+  const compareDialog = useRef<HTMLDialogElement>(null);
+  const [comparison, compare] = useState<{ local: Thread; remote: Thread | null; revision: number }>();
+  const [compareError, failComparison] = useState("");
   const removeDialog = useRef<HTMLDialogElement>(null);
   const [runner, setRunner] = useState(false);
   const [resumable, setResumable] = useState<string[]>([]);
@@ -970,6 +973,25 @@ function Workspace({
                   }}
                 >
                   保留本窗口副本
+                </button>
+                <button
+                  type="button"
+                  disabled={protectedChat || writing}
+                  onClick={async () => {
+                    decide(true);
+                    failComparison("");
+                    compare(undefined);
+                    compareDialog.current?.showModal();
+                    try {
+                      compare({ local: chat, ...(await store.compare(chat)) });
+                    } catch {
+                      failComparison("无法读取磁盘版本。本窗口内容已保留，请关闭后重试。");
+                    } finally {
+                      decide(false);
+                    }
+                  }}
+                >
+                  核对两个版本
                 </button>
                 <small>副本只保留本窗口已加载的文字，不复制会话绑定、评分或文件操作。请先处理草稿与待办。</small>
               </>
@@ -2033,6 +2055,71 @@ function Workspace({
           ...(editing ? ["智能体面板中未保存的更改"] : []),
         ]}
       />
+      <dialog
+        ref={compareDialog}
+        aria-label="核对冲突版本"
+        onCancel={(e) => {
+          if (deciding) e.preventDefault();
+        }}
+      >
+        <h3>核对冲突版本</h3>
+        {comparison && (
+          <>
+            {[comparison.local, comparison.remote].map((version, i) => {
+              const last = version?.turns.at(-1);
+              return (
+                <div key={i === 0 ? "local" : "remote"}>
+                  <strong>
+                    {i === 0 ? "本窗口" : "磁盘版本"} ·{" "}
+                    {version
+                      ? `${(version.offset ?? 0) + version.turns.length} 轮${version.archived ? " · 已归档" : ""}`
+                      : "已移除"}
+                  </strong>
+                  {last && (
+                    <p>
+                      最近一轮 · {last.text.slice(0, 160)}
+                      <br />
+                      {(last.answer || last.error || "尚无回复").slice(0, 240)}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+            <p>采用磁盘版本会丢弃本窗口未保存的对话更改，无法撤销。需要保留文字时，请返回并选择「保留本窗口副本」。</p>
+          </>
+        )}
+        {compareError && <p role="alert">{compareError}</p>}
+        <div className="bar">
+          <button type="button" disabled={deciding} onClick={() => compareDialog.current?.close()}>
+            返回
+          </button>
+          {comparison && (
+            <button
+              type="button"
+              disabled={!!compareError || protectedChat || writing || comparison.local !== chat}
+              onClick={async () => {
+                decide(true);
+                try {
+                  const latest = await store.acceptRemote(comparison.local, comparison.revision);
+                  changeFilter("");
+                  locate(undefined);
+                  show(40);
+                  open(latest?.id ?? "");
+                  viewArchive(!!latest?.archived);
+                  pick(preferred(latest ?? undefined));
+                  compareDialog.current?.close();
+                } catch {
+                  failComparison("磁盘版本已更改或无法读取。本窗口内容已保留，请返回后重新核对。");
+                } finally {
+                  decide(false);
+                }
+              }}
+            >
+              丢弃本窗口更改并采用磁盘版本
+            </button>
+          )}
+        </div>
+      </dialog>
       <dialog ref={removeDialog} aria-label="确认移除本地对话">
         <h3>移除这段归档对话？</h3>
         <p>{(chat?.title ?? chat?.turns[0]?.text)?.slice(0, 100)}</p>

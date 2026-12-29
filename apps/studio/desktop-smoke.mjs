@@ -74,6 +74,7 @@ try {
             return { total: hits.length, hits: hits.slice(0, args.limit) };
           }
           case "write_history": {
+            window.lastOffset = args.offset;
             if (window.diskFull) throw Error("out of space");
             const rows = JSON.parse(localStorage.getItem("mock-db"));
             if ((rows.find((r) => r.id === args.id)?.revision ?? 0) !== args.expected) return null;
@@ -486,6 +487,56 @@ try {
   await click("回到最新消息");
   await search.press("Escape");
   await page.getByText("answer 10002", { exact: true }).waitFor();
+  // A third revision appearing while comparing must never be silently accepted.
+  await message.fill("conflicting draft");
+  const replacement = (answer) => ({ id: "deep", turns: [{ id: "new", text: "elsewhere", answer, steps: [] }] });
+  await insert(replacement("remote reply"), 3, false);
+  await message.press("Enter");
+  await click("核对两个版本");
+  const dialog = page.getByRole("dialog", { name: "核对冲突版本" });
+  await dialog.getByText(/remote reply/).waitFor();
+  await insert(replacement("newer reply"), 4, false);
+  await click("丢弃本窗口更改并采用磁盘版本");
+  await dialog.getByRole("alert").waitFor();
+  await dialog.getByRole("button", { name: "返回" }).click();
+  await click("核对两个版本");
+  await dialog.getByText(/newer reply/).waitFor();
+  await click("丢弃本窗口更改并采用磁盘版本");
+  await page.getByText("newer reply", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mock-db"))[0].revision), 4);
+  await page.evaluate(() => {
+    localStorage.removeItem("mock-db");
+    localStorage.setItem(
+      "km0:native:1:/repo",
+      JSON.stringify([
+        {
+          id: "hot",
+          turns: Array.from({ length: 121 }, (_, i) => ({
+            id: String(i),
+            text: `live ${i}`,
+            answer: `reply ${i}`,
+            steps: [],
+          })),
+        },
+      ]),
+    );
+  });
+  await page.reload();
+  await page.getByText("reply 120", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "验收通过" }).last().click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("mock-db"))[0].revision === 2);
+  await search.fill("reply 0");
+  await page.locator(".search-hit").waitFor();
+  await search.press("Enter");
+  await result.getByRole("button", { name: "验收通过" }).click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("mock-db"))[0].revision === 3);
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const { turns } = JSON.parse(JSON.parse(localStorage.getItem("mock-db"))[0].body);
+      return [window.lastOffset, turns.length, turns[0].accepted, turns.at(-1).accepted];
+    }),
+    [81, 121, true, true],
+  );
   await page.evaluate(() => localStorage.removeItem("mock-db"));
   await page.evaluate(() => localStorage.setItem("km0:native:1:/repo", "broken"));
   await page.reload();

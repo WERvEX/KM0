@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Thread } from "./Desktop";
 
 export const freshId = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
-const conflict = "其他窗口已更改对话，冲突对话已暂停保存。请在该对话保留本窗口副本。";
+const conflict = "其他窗口已更改对话，冲突对话已暂停保存。请在该对话核对两个版本或保留副本。";
 const syncError = "无法同步对话，请检查本地存储。";
 const pageError = "无法读取更早记录，可能已在其他窗口更改。请同步后重试。";
 const saveError = "操作未保存，请检查存储空间后重试。";
@@ -56,6 +56,9 @@ export class HistoryStore {
       .filter(Boolean)
       .join(" ");
   }
+  // Immutable React turn references from the last acknowledged write.
+  // Never advance this baseline on a queued, failed or conflicting save.
+  private acknowledged = new Map<string, Thread>();
   private revisions = new Map<string, number>();
   private cursor = 0;
   writing = 0;
@@ -105,7 +108,10 @@ export class HistoryStore {
     );
     const additions = changes.flatMap((r) => (r.body === null ? [] : [decode(JSON.parse(r.body), r.id)]));
     const ids = new Set(changes.map((r) => r.id));
-    for (const r of changes) this.revisions.set(r.id, r.revision);
+    for (const r of changes) {
+      this.revisions.set(r.id, r.revision);
+      this.acknowledged.delete(r.id);
+    }
     if (changes.length) this.list = [...additions, ...this.list.filter((t) => !ids.has(t.id))];
     this.cursor = Math.max(this.cursor, rows[0]?.revision ?? 0);
     if (changes.length) this.changed();
@@ -204,6 +210,29 @@ export class HistoryStore {
     return invoke<Record<string, Evidence>>("history_lookup", { slices, current });
   }
 
+  private payload(next: Thread | null) {
+    if (!next) return { offset: 0, body: null };
+    let { offset = 0, turns, earlier } = next;
+    const last = this.acknowledged.get(next.id);
+    if (last && last.turns.length > 80 && (last.offset ?? 0) === offset && turns.length >= last.turns.length) {
+      // Always overlap the committed tail for identity verification. Include
+      // older changed turns separately, including feedback on expanded pages.
+      const skip = last.turns.length - 40;
+      earlier = { ...earlier };
+      for (let i = 0; i < skip; i++) {
+        const turn = turns[i];
+        if (turn && turn !== last.turns[i]) earlier[offset + i] = turn;
+      }
+      if (!Object.keys(earlier).length) earlier = undefined;
+      offset += skip;
+      turns = turns.slice(skip);
+    }
+    return {
+      offset,
+      body: JSON.stringify({ ...next, turns, earlier, offset: undefined, title: undefined, protected: undefined }),
+    };
+  }
+
   private persist(id: string, snapshot: Thread | null, commit = false, edit = false) {
     const queued = edit && snapshot ? { snapshot } : undefined;
     this.queued = queued;
@@ -218,8 +247,7 @@ export class HistoryStore {
         const revision = await invoke<number | null>("write_history", {
           id,
           expected: this.revisions.get(id) ?? 0,
-          offset: next?.offset ?? 0,
-          body: next ? JSON.stringify({ ...next, offset: undefined, title: undefined, protected: undefined }) : null,
+          ...this.payload(next),
         });
         if (revision === null) {
           this.blocked.add(id);
@@ -227,6 +255,8 @@ export class HistoryStore {
         } else {
           this.unsaved.delete(id);
           this.revisions.set(id, revision);
+          if (next && next.turns.length > 80) this.acknowledged.set(id, next);
+          else this.acknowledged.delete(id);
           if (this.issue === saveError) this.issue = "";
           saved = true;
           if (commit)
@@ -264,6 +294,37 @@ export class HistoryStore {
     return !this.unsaved.has(id) && !this.unavailable && !this.blocked.has(id) && this.revisions.has(id);
   }
 
+  async compare(chat: Thread) {
+    if (!this.blocked.has(chat.id) || !this.list.includes(chat)) throw Error();
+    const rows = await invoke<Row[]>("read_history", { since: this.revisions.get(chat.id) ?? 0, legacy: null });
+    const row = rows.find((r) => r.id === chat.id);
+    if (!row) throw Error();
+    const remote = row.body === null ? null : decode(JSON.parse(row.body), row.id);
+    if (remote?.offset && !remote.turns.length) {
+      const page = await invoke<string>("history_page", {
+        slice: { id: row.id, revision: row.revision, end: remote.offset },
+      });
+      const turns = decode({ ...remote, turns: JSON.parse(page) }, row.id).turns;
+      if (turns.length !== Math.min(40, remote.offset)) throw Error();
+      remote.turns = turns;
+      remote.offset -= turns.length;
+    }
+    return { revision: row.revision, remote };
+  }
+
+  async acceptRemote(chat: Thread, revision: number) {
+    const latest = await this.compare(chat);
+    if (latest.revision !== revision || !this.list.includes(chat) || this.writing || !this.blocked.has(chat.id))
+      throw Error();
+    this.blocked.delete(chat.id);
+    this.acknowledged.delete(chat.id);
+    this.revisions.set(chat.id, revision);
+    this.list = this.list.filter((c) => c !== chat);
+    if (latest.remote) this.list.unshift(latest.remote);
+    this.changed();
+    return latest.remote;
+  }
+
   // A copy has no authority over the original's files, feedback or native session.
   async keepCopy(chat: Thread) {
     if (!this.blocked.has(chat.id) || !this.list.includes(chat)) return;
@@ -287,6 +348,7 @@ export class HistoryStore {
     if (this.list.includes(chat)) {
       this.unsaved.delete(chat.id);
       this.blocked.delete(chat.id);
+      this.acknowledged.delete(chat.id);
       // Re-read the authoritative version (including deletion) on next sync.
       this.cursor = 0;
       this.list = this.list.filter((t) => t !== chat);

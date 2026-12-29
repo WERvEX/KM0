@@ -1,6 +1,7 @@
 """Windows CI only. Real release WebView2, temporary CLI and Git worktree."""
 import json
 import os
+import sqlite3
 from pathlib import Path
 
 import subprocess
@@ -9,6 +10,41 @@ import time
 
 
 from pywinauto import Desktop, keyboard
+
+
+def history_fixture(repo, seed):
+    # Only touch the unique, just-created smoke project, after normal exit.
+    path = Path(os.environ["LOCALAPPDATA"]) / "dev.km0.studio/history.sqlite3"
+    db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)
+    try:
+        with db:
+            keys = [key for key, in db.execute("SELECT project FROM projects")
+                    if key.endswith(str(repo.resolve()).encode())]
+            key, = keys
+            row, = db.execute("SELECT id,body FROM history WHERE project=?", (key,))
+            thread, body = row
+            chat = json.loads(body)
+            if seed:
+                assert len(chat["turns"]) == 1 and chat["turns"][0]["text"] == "/status"
+                chat["turns"][:0] = [
+                    {"id": str(i), "text": f"old {i}", "answer": "history", "steps": []}
+                    for i in range(10003)
+                ]
+                db.execute("UPDATE history SET body=?,revision=revision+1 WHERE project=? AND id=?",
+                           (json.dumps(chat), key, thread))
+                db.execute("DELETE FROM summaries WHERE project=? AND id=?", (key, thread))
+            else:
+                assert chat["offset"] == 10005 and not chat["turns"]
+                rows = db.execute("SELECT pos,body FROM history_turns WHERE project=? AND id=? ORDER BY pos",
+                                  (key, thread))
+                turns = [json.loads(body) for _, body in rows]
+                assert len(turns) == 10005
+                assert all(t["text"] == f"old {i}" for i, t in enumerate(turns[:10003]))
+                assert "visible.txt" in turns[-2]["answer"] and turns[-1]["text"] == "joint fixture"
+                assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+                print("Verified Windows migration and 10005 persisted turns")
+    finally:
+        db.close()
 
 
 def exercise(binary, repo, env, restart):
@@ -104,3 +140,4 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     env = dict(os.environ, KM0_PROFILES=str(config), PATH=tmp + os.pathsep + os.environ["PATH"])
     for restart in (False, True):
         exercise(binary, repo, env, restart)
+        history_fixture(repo, seed=not restart)
