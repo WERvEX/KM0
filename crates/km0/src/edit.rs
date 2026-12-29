@@ -393,33 +393,36 @@ impl Proposal {
         for i in 0..self.target.files.len() {
             self.verify(i)?;
         }
+        let rollback = |done: usize| -> String {
+            let mut conflicts = Vec::new();
+            for (_, prev) in writes[..done].iter().rev() {
+                if read(project, prev.name).as_deref().ok() != Some(prev.content)
+                    || fs::rename(&prev.prior.0, &prev.path).is_err()
+                {
+                    conflicts.push(prev.name);
+                }
+            }
+            if conflicts.is_empty() {
+                "本次已写入的文件已还原".into()
+            } else {
+                format!("未能安全还原：{}", conflicts.join("、"))
+            }
+        };
         for (done, (i, w)) in writes.iter().enumerate() {
             if let Err(e) = self
                 .verify(*i)
                 .and_then(|_| Ok(replace(&w.next.0, &w.path)?))
             {
-                let mut conflicts = Vec::new();
-                for (_, prev) in writes[..done].iter().rev() {
-                    if read(project, prev.name).as_deref().ok() != Some(prev.content)
-                        || fs::rename(&prev.prior.0, &prev.path).is_err()
-                    {
-                        conflicts.push(prev.name);
-                    }
-                }
-                let note = if conflicts.is_empty() {
-                    "本次已写入的文件已还原".into()
-                } else {
-                    format!("未能安全还原：{}", conflicts.join("、"))
-                };
+                let note = rollback(done);
                 return Err(format!("{} 写入失败：{e}。{note}", w.name).into());
             }
         }
         let n = writes.len();
         if writes
             .iter()
-            .any(|(_, w)| fs::read(&w.path).as_deref().ok() != Some(w.content.as_bytes()))
+            .any(|(_, w)| read(project, w.name).as_deref().ok() != Some(w.content))
         {
-            return Err(format!("已写入 {n} 个文件，但回读不一致，请检查工作区").into());
+            return Err(format!("写入后回读不一致。{}，请检查工作区", rollback(n)).into());
         }
         let check = crate::platform::tool("git")
             .current_dir(project)
@@ -513,6 +516,26 @@ fn batch_preflight_and_recovery() {
     fs::write(&second, "later change").unwrap();
     assert!(undo.restore().is_err());
     assert_eq!(fs::read_to_string(&first).unwrap(), "one\n");
+    assert_eq!(fs::read_to_string(&second).unwrap(), "later change");
+    // A concurrent editor wins between the last rename and readback.
+    // Preserve their bytes, but undo our independent write to the sibling.
+    fs::write(&first, "before race").unwrap();
+    let failure = open()
+        .propose(&data(1))
+        .unwrap()
+        .commit(|a, b| {
+            fs::rename(a, b)?;
+            if b == second {
+                fs::write(&first, "external during commit")?;
+            }
+            Ok(())
+        })
+        .unwrap_err();
+    assert!(failure.to_string().contains("one.txt"));
+    assert_eq!(
+        fs::read_to_string(&first).unwrap(),
+        "external during commit"
+    );
     assert_eq!(fs::read_to_string(&second).unwrap(), "later change");
     fs::remove_dir_all(dir).unwrap()
 }
