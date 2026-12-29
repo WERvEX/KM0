@@ -20,14 +20,17 @@ fn real_session() {
     let (id, text) =
         claude::session(&profile, project.as_ref(), "fixture one", None, &cancel).unwrap();
     assert_eq!(text, "first response");
-    let (next, text) = claude::session(
+    let streamed = std::cell::RefCell::new(String::new());
+    let (next, text) = claude::session_stream(
         &profile,
         project.as_ref(),
         "fixture two",
         Some(&id),
         &cancel,
+        |part| streamed.borrow_mut().push_str(part),
     )
     .unwrap();
+    assert_eq!(streamed.into_inner(), "second response");
     assert_eq!(id, next);
     assert_eq!(text, "second response");
 }

@@ -1,7 +1,9 @@
 //! Native Claude Code sessions are only used when the user explicitly picks Claude.
+mod stream;
 use crate::{Harness, Profile, Result, collect};
 use serde::Deserialize;
 use std::{path::Path, sync::atomic::AtomicBool};
+pub use stream::session_stream;
 
 #[derive(Deserialize)]
 struct Response {
@@ -20,13 +22,7 @@ fn valid(id: &str) -> bool {
             }
         })
 }
-pub fn session(
-    profile: &Profile,
-    project: &Path,
-    question: &str,
-    previous: Option<&str>,
-    cancel: &AtomicBool,
-) -> Result<(String, String)> {
+fn validate(profile: &Profile, question: &str, previous: Option<&str>) -> Result<()> {
     if !matches!(profile.agent, Harness::Claude)
         || !profile.enabled
         || question.trim().is_empty()
@@ -34,6 +30,19 @@ pub fn session(
     {
         return Err("Claude Code 配置或问题无效".into());
     }
+    if previous.is_some_and(|id| !valid(id)) {
+        return Err("Claude Code 会话编号无效".into());
+    }
+    Ok(())
+}
+pub fn session(
+    profile: &Profile,
+    project: &Path,
+    question: &str,
+    previous: Option<&str>,
+    cancel: &AtomicBool,
+) -> Result<(String, String)> {
+    validate(profile, question, previous)?;
     let mut command = crate::platform::tool("claude");
     command.args([
         "-p",
@@ -45,9 +54,6 @@ pub fn session(
         &profile.model,
     ]);
     if let Some(id) = previous {
-        if !valid(id) {
-            return Err("Claude Code 会话编号无效".into());
-        }
         command.args(["--resume", id]);
     }
     let raw = collect(command, profile, question, project, cancel)?;

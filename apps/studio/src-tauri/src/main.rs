@@ -394,7 +394,14 @@ impl Request {
                     })
                 })?
             } else {
-                km0::claude::session(profile, project, &self.question, previous, flag)?
+                km0::claude::session_stream(
+                    profile,
+                    project,
+                    &self.question,
+                    previous,
+                    flag,
+                    |text| progress(Stage::Delta { text: text.into() }),
+                )?
             };
             sessions.save(project, id, model, thread)?;
             return Ok(Outcome::Answer(answer, None));
