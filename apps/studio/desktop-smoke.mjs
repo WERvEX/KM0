@@ -163,6 +163,7 @@ try {
               args.events.onmessage({ phase: "batch", task: 2, state: "failed", profile: "lead" });
               throw Error("fixture interruption");
             }
+            window.writesBeforeStages = window.calls.filter((c) => c === "write_history").length;
             for (const [task, state] of [
               [1, "running"],
               [2, "running"],
@@ -281,6 +282,15 @@ try {
   await page.getByText("调整未完成任务").click();
   await click("重新分派并继续");
   await page.getByText("reviewed", { exact: true }).waitFor();
+  await page.waitForFunction(
+    () => JSON.parse(JSON.parse(localStorage.getItem("mock-db"))[0].body).turns.at(-1).answer === "reviewed",
+  );
+  // Four synchronous progress updates need one snapshot and the final reply.
+  assert(
+    await page.evaluate(
+      () => window.calls.filter((c) => c === "write_history").length - window.writesBeforeStages <= 2,
+    ),
+  );
   const req = await page.evaluate(() => window.request);
   assert(await page.evaluate(() => window.deleted));
   assert(!req.autoCheckpoint);

@@ -60,6 +60,9 @@ export class HistoryStore {
   private cursor = 0;
   writing = 0;
   private pending = Promise.resolve();
+  // Only adjacent edits to the same conversation can share a queued write.
+  // Once IPC starts the snapshot is immutable. Explicit commits are barriers.
+  private queued?: { snapshot: Thread };
   private generation = 0;
   private reading = false;
   private blocked = new Set<string>();
@@ -201,11 +204,15 @@ export class HistoryStore {
     return invoke<Record<string, Evidence>>("history_lookup", { slices, current });
   }
 
-  private persist(id: string, next: Thread | null, commit = false) {
+  private persist(id: string, snapshot: Thread | null, commit = false, edit = false) {
+    const queued = edit && snapshot ? { snapshot } : undefined;
+    this.queued = queued;
     this.generation++;
     this.writing++;
     let saved = false;
     const operation = this.pending.then(async () => {
+      if (this.queued === queued) this.queued = undefined;
+      const next = queued?.snapshot ?? snapshot;
       if (this.unavailable || this.blocked.has(id)) return;
       try {
         const revision = await invoke<number | null>("write_history", {
@@ -290,7 +297,11 @@ export class HistoryStore {
   edit(transform: (list: Thread[]) => Thread[]) {
     const before = new Map(this.list.map((t) => [t.id, t]));
     this.list = transform(this.list);
-    for (const t of this.list) if (before.get(t.id) !== t) void this.persist(t.id, t);
+    for (const t of this.list) {
+      if (before.get(t.id) === t) continue;
+      if (this.queued?.snapshot.id === t.id) this.queued.snapshot = t;
+      else void this.persist(t.id, t, false, true);
+    }
     this.changed();
   }
   organize(chat: Thread, action: "archive" | "restore" | "remove") {
