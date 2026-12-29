@@ -1,7 +1,10 @@
 //! Studio-only distribution. Both public inputs are pinned when building the package.
 use super::Desktop;
 use reqwest::Url;
-use std::time::Duration;
+use std::{
+    sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, Instant},
+};
 use tauri::{
     AppHandle, State,
     utils::{config::BundleType, platform::bundle_type},
@@ -12,7 +15,31 @@ const FEED: Option<&str> = option_env!("KM0_STUDIO_UPDATE_URL");
 const KEY: Option<&str> = option_env!("KM0_STUDIO_UPDATE_PUBKEY");
 
 #[derive(Default)]
-pub struct Cache(tokio::sync::Mutex<Option<(Update, Option<Vec<u8>>)>>);
+pub struct Cache {
+    slot: tokio::sync::Mutex<Option<(Update, Option<Vec<u8>>)>>,
+    generation: AtomicU64,
+}
+#[tauri::command]
+pub fn cancel_download(cache: State<'_, Cache>) {
+    cache.generation.fetch_add(1, Ordering::AcqRel);
+}
+
+async fn cancellable<T>(
+    generation: &AtomicU64,
+    download: impl std::future::Future<Output = Result<T, String>>,
+) -> Result<T, String> {
+    let expected = generation.load(Ordering::Acquire);
+    let mut request = std::pin::pin!(download);
+    loop {
+        let next = tokio::time::timeout(Duration::from_millis(100), &mut request).await;
+        if expected != generation.load(Ordering::Acquire) {
+            return Err("已取消下载".into());
+        }
+        if let Ok(result) = next {
+            return result;
+        }
+    }
+}
 
 fn allowed(bundle: Option<BundleType>, os: &str) -> bool {
     matches!(
@@ -51,7 +78,11 @@ pub fn update_info() -> (String, Option<String>, Option<String>) {
     }
 }
 
-async fn fetch(url: Url, limit: usize) -> Result<Vec<u8>, String> {
+async fn fetch(
+    url: Url,
+    limit: usize,
+    mut progress: impl FnMut(usize, Option<u64>) -> Result<(), String>,
+) -> Result<Vec<u8>, String> {
     let client = super::http_client()
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
@@ -66,13 +97,24 @@ async fn fetch(url: Url, limit: usize) -> Result<Vec<u8>, String> {
     if response.status() != reqwest::StatusCode::OK {
         return Err(format!("更新服务器返回 {}", response.status()));
     }
+    let total = response.content_length();
+    if total.is_some_and(|n| n > limit as u64) {
+        return Err("更新内容超过大小限制".into());
+    }
+    progress(0, total)?;
+    let mut last = Instant::now();
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| "更新下载中断")? {
         if body.len() + chunk.len() > limit {
             return Err("更新内容超过大小限制".into());
         }
         body.extend_from_slice(&chunk);
+        if last.elapsed() >= Duration::from_millis(150) {
+            progress(body.len(), total)?;
+            last = Instant::now();
+        }
     }
+    progress(body.len(), total)?;
     Ok(body)
 }
 
@@ -82,25 +124,12 @@ pub async fn check_update(
     cache: State<'_, Cache>,
 ) -> Result<Option<(String, String)>, String> {
     let (url, key) = channel()?;
-    let mut slot = cache.0.try_lock().map_err(|_| "更新操作进行中")?;
+    let mut slot = cache.slot.try_lock().map_err(|_| "更新操作进行中")?;
     *slot = None;
-    let raw = fetch(url.clone(), 128 * 1024).await?;
-    let updater = app
-        .updater_builder()
-        .restart_after_install(false)
-        .pubkey(key)
-        .endpoints(vec![url.clone()])
-        .and_then(|b| b.build())
-        .map_err(|_| "无法初始化更新器")?;
-    let Some(update) = updater
-        .restore_update(serde_json::from_slice(&raw).map_err(|_| "更新清单格式错误")?)
-        .map_err(|_| "更新清单与本机不兼容")?
-    else {
+    let raw = fetch(url.clone(), 128 * 1024, |_, _| Ok(())).await?;
+    let Some(update) = parse_release(&app, &url, key, &raw)? else {
         return Ok(None);
     };
-    if !trusted(&update.download_url) || update.download_url.origin() != url.origin() {
-        return Err("安装包必须来自同一 HTTPS 更新源".into());
-    }
     let info = (
         update.version.clone(),
         update
@@ -114,16 +143,56 @@ pub async fn check_update(
     *slot = Some((update, None));
     Ok(Some(info))
 }
+fn parse_release<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    url: &Url,
+    key: &str,
+    raw: &[u8],
+) -> Result<Option<Update>, String> {
+    let updater = app
+        .updater_builder()
+        .restart_after_install(false)
+        .pubkey(key)
+        .endpoints(vec![url.clone()])
+        .and_then(|b| b.build())
+        .map_err(|_| "无法初始化更新器")?;
+    let Some(update) = updater
+        .restore_update(serde_json::from_slice(raw).map_err(|_| "更新清单格式错误")?)
+        .map_err(|_| "更新清单与本机不兼容")?
+    else {
+        return Ok(None);
+    };
+    if !trusted(&update.download_url) || update.download_url.origin() != url.origin() {
+        return Err("安装包必须来自同一 HTTPS 更新源".into());
+    }
+    Ok(Some(update))
+}
 
 #[tauri::command]
-pub async fn download_update(cache: State<'_, Cache>, version: String) -> Result<(), String> {
-    let mut slot = cache.0.try_lock().map_err(|_| "更新操作进行中")?;
+pub async fn download_update(
+    cache: State<'_, Cache>,
+    version: String,
+    progress: tauri::ipc::Channel<(usize, Option<u64>)>,
+) -> Result<(), String> {
+    let mut slot = cache.slot.try_lock().map_err(|_| "更新操作进行中")?;
     let (update, package) = slot
         .as_mut()
         .filter(|(u, _)| u.version == version)
         .ok_or("请重新检查更新")?;
     *package = None;
-    let bytes = fetch(update.download_url.clone(), 128 * 1024 * 1024).await?;
+    let bytes = cancellable(
+        &cache.generation,
+        fetch(
+            update.download_url.clone(),
+            128 * 1024 * 1024,
+            |size, total| {
+                progress
+                    .send((size, total))
+                    .map_err(|_| "更新窗口已关闭".to_owned())
+            },
+        ),
+    )
+    .await?;
     update
         .verify(&bytes)
         .map_err(|_| "安装包签名或版本不匹配")?;
@@ -137,7 +206,7 @@ pub async fn install_update(
     desktop: State<'_, Desktop>,
     version: String,
 ) -> Result<(), String> {
-    let mut slot = cache.0.try_lock().map_err(|_| "更新操作进行中")?;
+    let mut slot = cache.slot.try_lock().map_err(|_| "更新操作进行中")?;
     let active = desktop.active.lock().unwrap();
     if active.is_some()
         || desktop.proposal.lock().unwrap().is_some()
@@ -181,19 +250,7 @@ fn only_installed_studio_packages_and_clean_https_urls() {
 #[cfg(target_os = "linux")]
 #[test]
 fn require_matching_signed_version_and_bytes() {
-    use tauri::test::{mock_builder, mock_context, noop_assets};
-    let mut context = mock_context(noop_assets());
-    let config: serde_json::Value =
-        serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
-    context
-        .config_mut()
-        .plugins
-        .0
-        .insert("updater".into(), config["plugins"]["updater"].clone());
-    let app = mock_builder()
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .build(context)
-        .unwrap();
+    let app = test_app();
     // Disposable test key. Only the public half and signature are retained.
     let updater=app.updater_builder().pubkey("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXkgOUVDMTc3MkE2N0ZGNDk2NwpSV1JuU2Y5bktuZkJuZ0FwU1JVUGwwUnlDQS8zRlhjM0NaTU1vTXlMUE5udEdMNWw5dXhpT3RLRQo=").endpoints(vec!["https://example.org/manifest".parse().unwrap()]).unwrap().build().unwrap();
     let release = |version: &str| {
@@ -206,4 +263,71 @@ fn require_matching_signed_version_and_bytes() {
     assert!(update.verify(b"changed").is_err());
     assert!(release("9.0.1").unwrap().verify(b"studio-fixture").is_err());
     assert!(release("0.0.0").is_none());
+}
+
+#[test]
+fn cancellation_drops_stalled_download_and_allows_retry() {
+    tauri::async_runtime::block_on(async {
+        let flag = AtomicU64::new(0);
+        let err = cancellable::<()>(&flag, async {
+            flag.fetch_add(1, Ordering::Release);
+            std::future::pending().await
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(err, "已取消下载");
+        assert_eq!(cancellable(&flag, async { Ok(1) }).await.unwrap(), 1);
+    });
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "packaging/verify-update.py provides the staged Debian package and a disposable signature"]
+fn verify_debian_preview() {
+    let app = test_app();
+    let key = std::env::var("KM0_FIXTURE_PUBLIC").unwrap();
+    let signature = std::env::var("KM0_FIXTURE_SIGNATURE").unwrap();
+    let mut package = std::fs::read(std::env::var("KM0_FIXTURE_DEB").unwrap()).unwrap();
+    assert!(package.starts_with(b"!<arch>\n"));
+    let source = Url::parse("https://studio.example.invalid/updates.json").unwrap();
+    let check = |version: &str, host: &str| {
+        let data = serde_json::json!({"version":version,"platforms":{"linux-x86_64":{"url":format!("https://{host}/studio.deb"),"signature":signature}}});
+        parse_release(
+            app.handle(),
+            &source,
+            &key,
+            &serde_json::to_vec(&data).unwrap(),
+        )
+    };
+    let host = source.host_str().unwrap();
+    let version = env!("CARGO_PKG_VERSION");
+    assert!(check(version, "another.example.invalid").is_err());
+    let update = check(version, host).unwrap().unwrap();
+    update.verify(&package).unwrap();
+    assert!(
+        check("9.9.9", host)
+            .unwrap()
+            .unwrap()
+            .verify(&package)
+            .is_err()
+    );
+    package.pop();
+    assert!(update.verify(&package).is_err());
+}
+
+#[cfg(all(test, target_os = "linux"))]
+fn test_app() -> tauri::App<tauri::test::MockRuntime> {
+    use tauri::test::{mock_builder, mock_context, noop_assets};
+    let mut context = mock_context(noop_assets());
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    context
+        .config_mut()
+        .plugins
+        .0
+        .insert("updater".into(), config["plugins"]["updater"].clone());
+    mock_builder()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .build(context)
+        .unwrap()
 }

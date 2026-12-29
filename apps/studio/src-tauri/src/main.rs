@@ -865,6 +865,7 @@ fn main() {
             updates::update_info,
             updates::check_update,
             updates::download_update,
+            updates::cancel_download,
             updates::install_update,
             doctor,
             harness_version,

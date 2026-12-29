@@ -2,7 +2,7 @@
 
 目标是让 KM0 单独完成对话、任务规划、本机智能体调度、变更检查和验收。安装和启动都不应探测、下载或拉起 Runner 与 TerraceMem。两个扩展应在用户分别启用后才建立连接，禁用任意一个都保留已有项目和会话。
 
-## Windows 与 Linux x64（Preview 23）
+## Windows 与 Linux x64（Preview 27）
 
 使用便携包时请完整解压。两个平台都支持把项目目录作为启动参数传入，优先于环境变量 KM0_PROJECT_DIR，未指定时使用当前工作目录。请打开可信的 Git 项目。Runner 与 TerraceMem 可分别启用，默认不连接。两个包均为未签名开发构建。
 
@@ -24,9 +24,11 @@
 
 ### Studio 更新
 
-侧栏底部显示桌面版本和更新状态。开发、便携或未配置发布公钥的构建不请求更新。打包者可在编译时提供独立的 `KM0_STUDIO_UPDATE_URL` 和 `KM0_STUDIO_UPDATE_PUBKEY`，仅用于 Windows NSIS 和 Linux deb 安装包。默认不开启启动检查。用户勾选后在下次启动约 8 秒后检查一次，也可以手动检查。下载和安装分别确认。安装前保存所有窗口的工作，退出其他 Studio 进程。本窗口有未发送草稿（包括其他对话）、对话写入中、存储异常、任务、待审提案或内存恢复点时禁止安装。Windows 启动安装程序后退出，安装前会检查现有可执行文件是否可写。Linux 可能请求系统授权。两端成功后都需手动重新打开。
+侧栏底部显示桌面版本和更新状态。开发、便携或未配置发布公钥的构建不请求更新。打包者可在编译时提供独立的 `KM0_STUDIO_UPDATE_URL` 和 `KM0_STUDIO_UPDATE_PUBKEY`，仅用于 Windows NSIS 和 Linux deb 安装包。默认不开启启动检查。用户勾选后在下次启动约 8 秒后检查一次，也可以手动检查。下载和安装分别确认。下载中会显示已接收的 MiB 数，服务端提供大小时显示总量。可取消正在下载的安装包，随后重新下载。未通过签名验证的内容不会进入待安装状态。安装前保存所有窗口的工作，退出其他 Studio 进程。本窗口有未发送草稿（包括其他对话）、对话写入中、存储异常、任务、待审提案或内存恢复点时禁止安装。Windows 启动安装程序后退出，安装前会检查现有可执行文件是否可写。Linux 可能请求系统授权。两端成功后都需手动重新打开。
 
 只接受 HTTPS 同源、无凭据、无查询参数和片段、无重定向的 Tauri 更新清单及安装包。清单上限 128 KiB，安装包上限 128 MiB。使用各平台适用的签名原始安装包，公钥和签名按 Tauri 格式编码，签名可信注释必须含匹配的 `version` 字段。服务端应为 Studio 单独管理签名密钥。下载后和安装前均验证签名。清单说明只作展示。预览分支不发布密钥、更新源或正式版本。
+
+Linux CI 对本次打包的 deb 用一次性 minisign 密钥签名，随后删除临时私钥。通过 Tauri 更新组件离线验证实际包字节和版本，并检查不同源、版本错误和包截断均被拒绝。可运行 `python3 apps/studio/packaging/verify-update.py 包路径.deb` 复现。不会给应用配置密钥或向网络提交安装包。
 
 安装包版本由 packaging/version.py 核对三份版本清单。原生 CI 通过旧版占位文件演练 NSIS 文件占用拒绝、升级和重新启动。Linux 测试在临时根目录用 dpkg 安装旧版占位包、升级、检查可执行文件并卸载。为支持普通用户运行，测试重打包时使用当前用户的文件所有权，忽略隔离目录内缺少的系统依赖。两端都检查无关数据是否保留。这些检查不覆盖真实旧版到新版的签名在线升级、系统授权或断电恢复。
 
@@ -94,7 +96,7 @@
 
 启动前确保已登录的 codex.exe 或 claude.exe 在 PATH 里。也支持常规 npm 全局目录中的 .cmd 与对应的 JS 入口，需有 node.exe。KM0 直接调用入口脚本，不解析自定义批处理文件。Runner 和 Python 测试优先使用 py -3，随后查找 python.exe 与 python3.exe。使用可选 Runner 时先执行 `$env:KM0_RUNNER = (Resolve-Path .\optional\runner\studio.py).Path`。项目内文件名支持正斜杠及反斜杠。配置 JSON 里的 Windows 路径建议用正斜杠。
 
-[Studio desktop 原生工作流（Preview 23，cd01f13）](https://github.com/WERvEX/KM0/actions/runs/52452604711) 已在 Windows 和 Ubuntu 通过。Windows MSVC 运行 Rust 测试，构建 Studio，启动临时 Git 项目，检查窗口标题、响应状态和正常退出，实际运行便携 ZIP 并验证每用户 NSIS 安装、启动和卸载。此检查不验证 WebView 内完整交互或真实账户。Linux 上的 Windows GNU 交叉编译和旧 Electron CI 单独记录。
+[Studio desktop 原生工作流（Preview 24，15c2733）](https://github.com/WERvEX/KM0/actions/runs/52453146577) 已在 Windows 和 Ubuntu 通过。Windows MSVC 运行 Rust 测试，构建 Studio，启动临时 Git 项目，检查窗口标题、响应状态和正常退出，实际运行便携 ZIP 并验证每用户 NSIS 安装、启动和卸载。此检查不验证 WebView 内完整交互或真实账户。Linux 上的 Windows GNU 交叉编译和旧 Electron CI 单独记录。
 
 ### Linux x64
 
@@ -283,7 +285,7 @@ cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml workflow::s
 
 ## 进度估算
 
-Preview 23 的整体重构进度约 94%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
+Preview 27 的整体重构进度约 95%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
 
 | 模块 | 已完成分值 / 权重 | 主要剩余工作 |
 | --- | --- | --- |

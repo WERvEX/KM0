@@ -68,6 +68,16 @@ try {
           case "check_update":
             return ["2.0.0-preview.19", "fixture notes"];
           case "download_update":
+            args.progress.onmessage([1048576, 2097152]);
+            if (!window.interrupted)
+              await new Promise((_, reject) => {
+                window.interrupt = () => reject("已取消下载");
+              });
+            return;
+          case "cancel_download":
+            window.interrupted = true;
+            window.interrupt();
+            return;
           case "install_update":
             return;
           case "checkpoint_file":
@@ -128,6 +138,11 @@ try {
   const click = (name) => page.getByRole("button", { name, exact: true }).click();
   await page.locator(".studio-updates summary").click();
   await click("检查更新");
+  await click("下载更新");
+  await page.getByText("1.0 MiB / 2.0 MiB").waitFor();
+  await click("取消下载");
+  await page.getByText("已取消下载").waitFor();
+  assert.equal(await page.getByRole("button", { name: "安装更新" }).count(), 0);
   await click("下载更新");
   const message = page.getByLabel("消息", { exact: true });
   await message.fill("unfinished");

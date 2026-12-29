@@ -1495,3 +1495,20 @@ fieldset {
 .task-rating .actions button[aria-label]:hover {
   background: #dceafe;
 }
+.studio-updates .download {
+  margin: 8px 0 12px;
+}
+.studio-updates .download progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #52e8dc;
+  display: block;
+  margin-bottom: 4px;
+}
+.native aside .studio-updates .download small {
+  font-variant-numeric: tabular-nums;
+}
+.native aside .studio-updates details {
+  margin-top: 10px;
+  white-space: pre-wrap;
+}

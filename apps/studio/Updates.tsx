@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const preference = "km0.studio.autoUpdateCheck";
@@ -18,6 +18,7 @@ export function Updates({ blocked }: { blocked: boolean }) {
   const [release, offer] = useState<Release>();
   const [busy, lock] = useState(false);
   const [status, report] = useState("");
+  const [download, progress] = useState<[number, number | null]>();
   const [ready, stage] = useState(false);
   const [confirm, ask] = useState(false);
   const [auto, toggle] = useState(automatic);
@@ -66,11 +67,20 @@ export function Updates({ blocked }: { blocked: boolean }) {
     lock(true);
     report(ready ? "正在安装…" : "下载并验证签名中…");
     try {
-      await invoke(ready ? "install_update" : "download_update", { version: release[0] });
       if (ready) {
+        await invoke("install_update", { version: release[0] });
         offer(undefined);
         report("已安装，请重新启动 Studio");
       } else {
+        const updates = new Channel<[number, number | null]>();
+        updates.onmessage = (value) => progress(value);
+        progress([0, null]);
+        try {
+          await invoke("download_update", { version: release[0], progress: updates });
+        } finally {
+          updates.onmessage = () => {};
+          progress(undefined);
+        }
         stage(true);
         report("已验证安装包签名和版本");
       }
@@ -110,7 +120,28 @@ export function Updates({ blocked }: { blocked: boolean }) {
           </button>
           {release && (
             <>
-              <p>{release[1]}</p>
+              {download && (
+                <div className="download">
+                  <progress
+                    aria-label="下载进度"
+                    value={download[1] ? download[0] : undefined}
+                    max={download[1] || 1}
+                  />
+                  <small>
+                    {(download[0] / 1048576).toFixed(1)} MiB
+                    {download[1] ? ` / ${(download[1] / 1048576).toFixed(1)} MiB` : ""}
+                  </small>
+                  <button type="button" onClick={() => invoke("cancel_download").catch((e) => report(String(e)))}>
+                    取消下载
+                  </button>
+                </div>
+              )}
+              {release[1] && (
+                <details>
+                  <summary>版本说明</summary>
+                  <p>{release[1]}</p>
+                </details>
+              )}
               {ready && blocked ? (
                 <p>请先处理本窗口的草稿、任务、待审修改或保存问题。</p>
               ) : (
