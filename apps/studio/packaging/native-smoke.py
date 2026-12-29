@@ -26,8 +26,11 @@ def wait_for(db, project, process=None, expected=0):
                             if process and not conn.execute("SELECT 1 FROM summaries WHERE project=? AND id='seed'", (key,)).fetchone():
                                 continue
                             return
-                        for (body,) in conn.execute("SELECT body FROM history WHERE project=? AND body IS NOT NULL", (key,)):
+                        for thread, body in conn.execute("SELECT id,body FROM history WHERE project=? AND body IS NOT NULL", (key,)):
                             turns = json.loads(body)["turns"]
+                            if not turns:
+                                turns = [json.loads(row[0]) for row in conn.execute(
+                                    "SELECT body FROM history_turns WHERE project=? AND id=? ORDER BY pos", (key, thread))]
                             if len(turns) < 121 + expected:
                                 continue
                             if len(turns) != 121 + expected or turns[0]["answer"] != "oldest":

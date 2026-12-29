@@ -43,6 +43,15 @@ fn connect(path: &Path) -> Result<Connection> {
         CREATE TABLE IF NOT EXISTS history(
           project BLOB, id TEXT, revision INTEGER NOT NULL, body TEXT,
           PRIMARY KEY(project,id), UNIQUE(project,revision));
+        CREATE TABLE IF NOT EXISTS history_turns(
+          project BLOB NOT NULL,id TEXT NOT NULL,pos INTEGER NOT NULL,body TEXT NOT NULL,guarded INTEGER NOT NULL,scored INTEGER NOT NULL,context INTEGER NOT NULL,
+          PRIMARY KEY(project,id,pos));
+        CREATE INDEX IF NOT EXISTS history_scored ON history_turns(project,id,pos) WHERE scored=1;
+        CREATE INDEX IF NOT EXISTS history_context ON history_turns(project,id,pos) WHERE context=1;
+        CREATE INDEX IF NOT EXISTS history_guarded ON history_turns(project,id,pos) WHERE guarded=1;
+        CREATE TRIGGER IF NOT EXISTS protect_incremental BEFORE INSERT ON history
+          WHEN EXISTS(SELECT 1 FROM history_turns WHERE project=NEW.project AND id=NEW.id)
+          BEGIN SELECT RAISE(ABORT,'Newer Studio history format'); END;
         CREATE TABLE IF NOT EXISTS summaries(
           project BLOB, id TEXT, revision INTEGER NOT NULL, summary TEXT NOT NULL, spans TEXT NOT NULL,
           PRIMARY KEY(project,id));
@@ -117,8 +126,11 @@ fn write(
     {
         return Ok(None);
     }
+    let segmented = pages::incremental::segmented(&tx, project, id)?;
     let body = match body {
-        Some(text) if offset > 0 => Some(pages::prepend(&tx, project, id, expected, offset, text)?),
+        Some(text) if offset > 0 && !segmented => {
+            Some(pages::prepend(&tx, project, id, expected, offset, text)?)
+        }
         body => body,
     };
     let revision: i64 = tx.query_row(
@@ -126,9 +138,36 @@ fn write(
         [project],
         |r| r.get(0),
     )?;
+    if current.is_none() {
+        tx.execute(
+            "INSERT INTO history VALUES(?,?,?,NULL)",
+            params![project, id, revision],
+        )?;
+    }
+    let stored = if let Some(text) = body {
+        let header = pages::incremental::save(
+            &tx,
+            project,
+            id,
+            &text,
+            if segmented { offset } else { 0 },
+            segmented,
+        )?;
+        Some(header.unwrap_or(text))
+    } else {
+        tx.execute(
+            "DELETE FROM history_turns WHERE project=? AND id=?",
+            params![project, id],
+        )?;
+        None
+    };
     tx.execute(
-        "INSERT OR REPLACE INTO history VALUES (?,?,?,?)",
-        params![project, id, revision, body],
+        "DELETE FROM summaries WHERE project=? AND id=?",
+        params![project, id],
+    )?;
+    tx.execute(
+        "UPDATE history SET revision=?,body=? WHERE project=? AND id=?",
+        params![revision, stored, project, id],
     )?;
     tx.commit()?;
     Ok(Some(revision))

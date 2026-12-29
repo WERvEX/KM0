@@ -1,5 +1,4 @@
-// Derived data only. An older Studio can still read and update the original
-// history table. A cache miss costs a scan of one conversation at a time.
+pub(super) mod incremental;
 use super::*;
 use serde_json::{Value, json, value::RawValue};
 
@@ -76,7 +75,7 @@ pub(super) fn directory(
     let mut missing = Vec::new();
     {
         let mut stmt = tx.prepare(
-            "SELECT h.id,h.revision,h.body IS NULL,s.summary FROM history h
+            "SELECT h.id,h.revision,h.body IS NULL,CASE WHEN EXISTS(SELECT 1 FROM history_turns t WHERE t.project=h.project AND t.id=h.id) THEN h.body ELSE s.summary END FROM history h
             LEFT JOIN summaries s USING(project,id,revision)
             WHERE h.project=? AND h.revision>? ORDER BY h.revision DESC",
         )?;
@@ -125,8 +124,31 @@ fn body(db: &Connection, project: &[u8], s: &Slice) -> rusqlite::Result<String> 
     )
 }
 
+#[cfg(test)]
+fn reconstruct(db: &Connection, project: &[u8], s: &Slice) -> rusqlite::Result<String> {
+    let count = incremental::check(db, project, s)?;
+    let mut header: Value = serde_json::from_str(&db.query_row(
+        "SELECT body FROM history WHERE project=? AND id=?",
+        params![project, s.id],
+        |r| r.get::<_, String>(0),
+    )?)
+    .map_err(|_| invalid())?;
+    let all = Slice {
+        id: s.id.clone(),
+        revision: s.revision,
+        end: count,
+    };
+    header["turns"] =
+        serde_json::from_str(&incremental::range(db, project, &all, 0)?).map_err(|_| invalid())?;
+    Ok(header.to_string())
+}
+
 fn page(db: &Connection, project: &[u8], s: &Slice) -> rusqlite::Result<String> {
     let tx = db.unchecked_transaction()?;
+    if incremental::segmented(&tx, project, &s.id)? {
+        incremental::check(&tx, project, s)?;
+        return incremental::range(&tx, project, s, s.end.saturating_sub(40));
+    }
     let range=tx.query_row("SELECT h.rowid,json_extract(summary,'$.offset'),spans FROM history h JOIN summaries USING(project,id,revision) WHERE h.project=? AND h.id=? AND h.revision=?",
         params![project,s.id,s.revision],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,u32>(1)? as usize,r.get::<_,String>(2)?))).optional()?;
     if let Some((row, count, spans)) = range
@@ -254,12 +276,9 @@ fn evidence(
 ) -> rusqlite::Result<Value> {
     let mut result = json!({});
     for s in slices {
-        let text = body(db, project, s)?;
-        let c = parse(&text, &s.id)?;
         let mut context = std::collections::VecDeque::new();
         let mut votes = vec![];
-        for raw in c.turns.get(..s.end).ok_or_else(invalid)? {
-            let mut t = turn(raw)?;
+        incremental::visit(db, project, s, false, |_, mut t| {
             if current == Some(&s.id)
                 && t["text"] != "/status"
                 && t["path"].as_str().unwrap_or("").is_empty()
@@ -305,7 +324,7 @@ fn evidence(
                     votes.push(t);
                 }
             }
-        }
+        })?;
         result[&s.id] = json!({"context":context,"turns":votes});
     }
     Ok(result)
@@ -322,17 +341,7 @@ fn search(
     let mut hits = vec![];
     let mut total = 0;
     for s in slices {
-        let text = body(db, project, s)?;
-        let c = parse(&text, &s.id)?;
-        for (index, raw) in c
-            .turns
-            .get(..s.end)
-            .ok_or_else(invalid)?
-            .iter()
-            .enumerate()
-            .rev()
-        {
-            let t = turn(raw)?;
+        incremental::visit(db, project, s, true, |index, t| {
             for field in ["text", "path", "answer", "error", "critique", "fallback"] {
                 let Some(value) = t[field].as_str() else {
                     continue;
@@ -353,7 +362,7 @@ fn search(
                 }
                 break;
             }
-        }
+        })?;
     }
     Ok(json!({"hits":hits,"total":total}))
 }
@@ -369,7 +378,10 @@ pub async fn history_lookup(
     let path = desktop.sessions.with_file_name("history.sqlite3");
     let project = desktop.project.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let db = connect(&path)?;
+        let connection = connect(&path)?;
+        let db = connection
+            .unchecked_transaction()
+            .map_err(|e| e.to_string())?;
         let key = project.as_os_str().as_encoded_bytes();
         match query {
             Some(query) => search(&db, key, &slices, &query, limit.unwrap_or(30)),
@@ -384,6 +396,91 @@ pub async fn history_lookup(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn migration_and_delta_are_atomic_and_block_legacy_overwrite() {
+        let path =
+            std::env::temp_dir().join(format!("studio-incremental-{}.db", std::process::id()));
+        let mut db = connect(&path).unwrap();
+        let mut other = connect(&path).unwrap();
+        let mut turns=(0..121).map(|i|json!({"id":i.to_string(),"text":format!("question {i}"),"answer":format!("response {i}"),"steps":[]})).collect::<Vec<_>>();
+        turns[3]["route"] = json!({"elapsed_ms":9});
+        let initial = json!({"id":"a","turns":turns}).to_string();
+        read(
+            &mut db,
+            b"p",
+            0,
+            Some(vec![Entry {
+                id: "a".into(),
+                body: initial.clone(),
+            }]),
+        )
+        .unwrap();
+        let tail = json!({"id":"a","turns":turns[81..]}).to_string();
+        db.execute_batch("CREATE TEMP TRIGGER inject BEFORE INSERT ON history_turns WHEN NEW.pos=60 BEGIN SELECT RAISE(ABORT,'migration fault'); END;").unwrap();
+        assert!(write(&mut db, b"p", "a", 1, Some(tail.clone()), 81).is_err());
+        assert!(!incremental::segmented(&other, b"p", "a").unwrap());
+        let mut s = Slice {
+            id: "a".into(),
+            revision: 1,
+            end: 81,
+        };
+        assert_eq!(body(&other, b"p", &s).unwrap(), initial);
+        db.execute_batch("DROP TRIGGER inject").unwrap();
+        assert_eq!(
+            write(&mut db, b"p", "a", 1, Some(tail.clone()), 81).unwrap(),
+            Some(2)
+        );
+        assert!(
+            other
+                .execute(
+                    "INSERT OR REPLACE INTO history VALUES(?,?,3,?)",
+                    params![b"p", "a", initial]
+                )
+                .is_err()
+        );
+        assert!(page(&other, b"p", &s).is_err());
+        assert_eq!(
+            write(&mut other, b"p", "a", 1, Some(tail), 81).unwrap(),
+            None
+        );
+        s.revision = 2;
+        turns[3]["accepted"] = json!(true);
+        turns[3]["saved"] = json!(true);
+        turns[120]["answer"] = json!("last");
+        let change = json!({"id":"a","turns":turns[81..],"earlier":{"3":turns[3]}}).to_string();
+        db.execute_batch("CREATE TEMP TRIGGER inject BEFORE UPDATE ON history WHEN NEW.revision=3 BEGIN SELECT RAISE(ABORT,'commit fault'); END;").unwrap();
+        assert!(write(&mut db, b"p", "a", 2, Some(change.clone()), 81).is_err());
+        assert!(evidence(&other,b"p",std::slice::from_ref(&s),Some("a")).unwrap()["a"]["turns"][0]["accepted"].is_null());
+        db.execute_batch("DROP TRIGGER inject; CREATE TEMP TRIGGER untouched BEFORE UPDATE ON history_turns WHEN NEW.pos NOT IN (3,120) BEGIN SELECT RAISE(ABORT,'unexpected rewrite'); END;").unwrap();
+        assert_eq!(
+            write(&mut db, b"p", "a", 2, Some(change), 81).unwrap(),
+            Some(3)
+        );
+        s.revision = 3;
+        let slices = std::slice::from_ref(&s);
+        let scores = evidence(&other, b"p", slices, Some("a")).unwrap();
+        assert_eq!(scores["a"]["turns"][0]["accepted"], true);
+        assert_eq!(scores["a"]["context"][0]["question"], "question 77");
+        assert_eq!(
+            search(&other, b"p", slices, "response 3", 1).unwrap()["hits"][0]["index"],
+            39
+        );
+        assert!(
+            directory(&mut other, b"p", 2).unwrap()[0]
+                .body
+                .as_ref()
+                .unwrap()
+                .contains("saved")
+        );
+        assert!(page(&other, b"q", &s).is_err());
+        assert_eq!(write(&mut db, b"p", "a", 3, None, 0).unwrap(), Some(4));
+        assert!(!incremental::segmented(&other, b"p", "a").unwrap());
+        assert!(page(&other, b"p", &s).is_err());
+        drop(db);
+        drop(other);
+        fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn append_preserves_nested_json_and_unicode_boundaries() {
         let db = Connection::open_in_memory().unwrap();
@@ -475,7 +572,7 @@ mod tests {
         );
         assert!(page(&db, b"p", &slice).is_err());
         slice.revision = 2;
-        let text = body(&db, b"p", &slice).unwrap();
+        let text = reconstruct(&db, b"p", &slice).unwrap();
         let merged = parse(&text, "a").unwrap();
         assert_eq!(merged.archived, Some(true));
         assert_eq!(merged.turns.len(), 10004);
@@ -536,6 +633,9 @@ mod tests {
                 write(&mut db, b"p", "a", revision, Some(update), end - 40).unwrap(),
                 Some(revision + 1)
             );
+            if i == 0 {
+                eprintln!("first append with migration {:?}", start.elapsed());
+            }
             writes.push(start.elapsed());
             drop(db);
             db = connect(&path).unwrap();
@@ -552,9 +652,16 @@ mod tests {
             (writes[5] + writes[6]) / 2,
             writes[11]
         );
-        let raw: String = db
-            .query_row("SELECT body FROM history", [], |r| r.get(0))
-            .unwrap();
+        let raw = reconstruct(
+            &db,
+            b"p",
+            &Slice {
+                id: "a".into(),
+                revision: 13,
+                end: 10015,
+            },
+        )
+        .unwrap();
         let final_chat = parse(&raw, "a").unwrap();
         assert_eq!(final_chat.turns.len(), 10015);
         for (i, t) in final_chat.turns.iter().enumerate() {
