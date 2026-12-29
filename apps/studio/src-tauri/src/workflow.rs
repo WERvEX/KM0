@@ -36,6 +36,9 @@ fn run_workflow(companions: bool) {
         .env("PATH", format!("{}:/usr/bin:/bin", root.display()))
         .env("KM0_WORKFLOW_CHILD", "1");
     if companions {
+        if let Some(dir) = env::var_os("KM0_TEST_RESTART") {
+            cmd.env("KM0_TEST_RESTART", dir);
+        }
         let port = env::var("KM0_TEST_PORT").unwrap().parse::<u16>().unwrap();
         let file = root.join("memory.json");
         fs::write(&file,json!({"project":root.join("样例 repo"),"port":port,"tenant_id":"studio","namespace":"smoke","user_id":"fixture","api_key":"fixture","allow_write":true}).to_string()).unwrap();
@@ -137,6 +140,28 @@ async fn exercise() {
             entries.iter().any(|v| v.contains("Studio testing")),
             "{entries:?}"
         );
+        if let Some(dir) = env::var_os("KM0_TEST_RESTART") {
+            let dir = std::path::PathBuf::from(dir);
+            fs::write(dir.join("restart"), b"").unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(75);
+            loop {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "memory recovery timed out"
+                );
+                if dir.join("online").exists()
+                    && let Ok(entries) = memory::recall(state(), "Studio testing".into()).await
+                {
+                    assert!(
+                        entries
+                            .iter()
+                            .any(|v| v.contains("Studio testing uses local Git projects"))
+                    );
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            }
+        }
     }
     assert_eq!(
         project_files(state()).await.unwrap(),

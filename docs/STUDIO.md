@@ -2,7 +2,7 @@
 
 目标是让 KM0 单独完成对话、任务规划、本机智能体调度、变更检查和验收。安装和启动都不应探测、下载或拉起 Runner 与 TerraceMem。两个扩展应在用户分别启用后才建立连接，禁用任意一个都保留已有项目和会话。
 
-## Windows 与 Linux x64（Preview 36）
+## Windows 与 Linux x64（Preview 37）
 
 使用便携包时请完整解压。两个平台都支持把项目目录作为启动参数传入，优先于环境变量 KM0_PROJECT_DIR，未指定时使用当前工作目录。请打开可信的 Git 项目。Runner 与 TerraceMem 可分别启用，默认不连接。两个包均为未签名开发构建。
 
@@ -160,7 +160,7 @@ KM0_PROJECT_DIR=/path/to/your/repo KM0_TERRACEMEM="$HOME/.config/km0/memory.json
 
 点击「项目记忆」，单独输入检索词，选择一条事实或事件摘要插入草稿。检查内容后再发送。引用会随消息保存在本机，也可能进入后续轮次和智能体上下文。请勿引用敏感信息或不可信指令。未设置环境变量时隐藏入口。
 
-检索只向 127.0.0.1 的指定端口 POST /api/v1/memory/recall，禁止代理和重定向。服务端可能按自身配置调用外部嵌入服务或记录访问。超时 10 秒，响应上限 256 KiB，每类最多读取 5 条，跳过超过 2000 字的正文。默认只读。已用 TerraceMem 0.1.0 临时内存服务验证检索和写入，尚未验证 PostgreSQL 持久化。
+检索只向 127.0.0.1 的指定端口 POST /api/v1/memory/recall，禁止代理和重定向。服务端可能按自身配置调用外部嵌入服务或记录访问。超时 10 秒，响应上限 256 KiB，每类最多读取 5 条，跳过超过 2000 字的正文。默认只读。已用 TerraceMem 0.1.0 临时内存服务和独立 PostgreSQL 集群验证检索、写入与重启后读回。
 
 ### 手动写入项目记忆（Preview 10）
 
@@ -309,11 +309,19 @@ uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" ../KM0-runner
 "$UV_PROJECT_ENVIRONMENT/bin/python" -B apps/studio/companions-smoke.py
 ```
 
-该检查先让 TerraceMem 的临时端口拒绝连接，确认召回失败时仍能列出本地 Git 文件，再启动内存后端。原 Studio 进程应能恢复召回、写入并读回数据。此流程不验证 PostgreSQL 持久化。
+该检查先让 TerraceMem 的临时端口拒绝连接，确认召回失败时仍能列出本地 Git 文件，再启动内存后端。原 Studio 进程应能恢复召回、写入并读回数据。
+
+要复测持久化，使用非 root 用户，将安装了 pgvector 的 PostgreSQL 17 的 bin 目录加入 PATH。在相同虚拟环境运行以下命令，参数为可信的 TerraceMem 源码目录。
+
+```sh
+"$UV_PROJECT_ENVIRONMENT/bin/python" -B apps/studio/postgres-smoke.py ../TerraceMem
+```
+
+脚本创建私有临时集群和随机密码，仅在回环地址监听，执行源码中的 Alembic 迁移。Studio 写入并读回后，脚本关闭 TerraceMem，对该临时集群执行立即停机重启，再启动新的服务进程，由原 Studio 进程读回原文。使用 PostgreSQL 原生检索，不需要外部模型凭据。
 
 ## 进度估算
 
-Preview 36 的整体重构进度约 95%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
+Preview 37 的整体重构进度约 95%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
 
 | 模块 | 已完成分值 / 权重 | 主要剩余工作 |
 | --- | --- | --- |
@@ -321,7 +329,7 @@ Preview 36 的整体重构进度约 95%。按以下里程碑的可用程度估�
 | 本机 CLI 与原生工具 | 19 / 20 | 真实账户和更多网关兼容性 |
 | 任务分派与学习 | 19 / 20 | 授权榜单同步与更大样本验证 |
 | 修改与验收 | 19 / 20 | 多文件回退边界、操作系统级隔离 |
-| Runner 与 TerraceMem 可选接入 | 9 / 10 | PostgreSQL 持久化及跨重启恢复 |
+| Runner 与 TerraceMem 可选接入 | 9 / 10 | 不同部署版本和高负载恢复 |
 | 发布与兼容性 | 9 / 10 | 生产签名与在线升级、跨日运行验证 |
 
 ## 试用 Rust CLI
