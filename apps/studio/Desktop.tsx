@@ -22,11 +22,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CloseGuard } from "./CloseGuard";
 import { FilePicker } from "./FilePicker";
 import { freshId, HistoryStore } from "./history";
 import { Mark } from "./Mark";
+import { type Change, operations, PatchReview } from "./PatchReview";
 import { Profiles, type Settings } from "./Profiles";
 import { Elapsed, Pulse } from "./Pulse";
 import { Highlight, SearchBox, SearchResults } from "./Search";
@@ -121,7 +122,6 @@ function Basis({ route }: { route: Routing }) {
     </details>
   );
 }
-const operations = { edit: "修改", create: "新增", mixed: "修改并新增", delete: "删除" };
 type Operation = keyof typeof operations;
 type Turn = {
   operation?: Operation;
@@ -143,7 +143,6 @@ type Turn = {
   decision?: string;
   critique?: string;
 };
-type Change = { operation: Operation; name: string; diff: string };
 type Report = { command: string; status: string; elapsed_ms: number; exit_code: number | null; tail: string };
 export type Thread = {
   title?: string;
@@ -154,31 +153,6 @@ export type Thread = {
   turns: Turn[];
   agent?: string;
 };
-const FileDiff = memo(function FileDiff({ change, first }: { change: Change; first: boolean }) {
-  const diff = change.diff.split("\n").slice(2).join("\n");
-  const added = diff.match(/^\+/gm)?.length ?? 0;
-  const removed = diff.match(/^-/gm)?.length ?? 0;
-  return (
-    <details open={first}>
-      <summary>
-        <b className={change.operation === "delete" ? "failure" : ""}>{operations[change.operation]}</b>
-        {change.name}
-        <small>
-          +{added} −{removed}
-        </small>
-        <ChevronDown />
-      </summary>
-      <pre>
-        {Array.from(diff.matchAll(/([^\n]*)\n/g), ({ index, 1: line = "" }) => (
-          <span key={index} className={line.startsWith("+") ? "insert" : line.startsWith("-") ? "remove" : ""}>
-            {line}
-            {"\n"}
-          </span>
-        ))}
-      </pre>
-    </details>
-  );
-});
 export function Desktop() {
   const [settings, save] = useState<Settings>();
   const [store, load] = useState<HistoryStore>();
@@ -1166,13 +1140,7 @@ function Workspace({
                         preview?.id === t.id ? (
                           <div className="patch" data-pending>
                             {preview.revision > 0 && <strong>第 {preview.revision + 1} 版 · 返工提案</strong>}
-                            {preview.changes.map((change, index) => (
-                              <FileDiff
-                                key={`${preview.revision}-${change.name}`}
-                                change={change}
-                                first={index === 0}
-                              />
-                            ))}
+                            <PatchReview key={preview.revision} changes={preview.changes} />
                             {!t.batch && profiles.some(([key]) => key !== preview.author) && (
                               <div className="bar reviewer">
                                 <select
@@ -1207,6 +1175,7 @@ function Workspace({
                                   value={check}
                                   onChange={(e) => {
                                     selectCheck(e.target.value);
+                                    setTrial(undefined);
                                     setRepair(false);
                                   }}
                                 >

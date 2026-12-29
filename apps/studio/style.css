@@ -1530,3 +1530,75 @@ fieldset {
   border-radius: 6px;
   color: #173c37;
 }
+.change-map,
+.check-impact,
+.diff-pager {
+  padding: 10px 12px;
+  font-size: 13px;
+  border-radius: 12px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.change-map {
+  background: linear-gradient(120deg, #e7f6f2, #eff2ff);
+  color: #20445f;
+}
+.diff-ratio {
+  height: 4px;
+  background: #ef8e87;
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.diff-ratio i {
+  display: block;
+  height: 100%;
+  background: #1a9c76;
+}
+.native .patch .change-map button {
+  font: 12px monospace;
+  max-width: 100%;
+  padding: 5px;
+  margin: 2px 4px 2px 0;
+  background: #ffffffc9;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.change-map .lucide {
+  height: 14px;
+  width: 14px;
+}
+.check-impact {
+  background: #fff4da;
+  color: #794309;
+  line-height: 1.7;
+}
+.check-impact .lucide {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.diff-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #f5f7fa;
+}
+.native .patch .diff-pager button {
+  padding: 5px 9px;
+}
+.patch details[data-file] pre:focus-visible {
+  outline: 2px solid #426dde;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .change-map button:hover svg {
+    transform: translate(1px, 1px);
+  }
+  .change-map .lucide {
+    transition: transform 0.18s ease;
+  }
+}

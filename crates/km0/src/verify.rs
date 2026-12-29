@@ -103,6 +103,22 @@ fn drain(
 }
 fn summary(check: Check, tail: &str) -> &'static str {
     let positive = |s: &str| s.parse::<usize>().is_ok_and(|n| n > 0);
+    // A wrapper can exit zero after a failing sub-suite. Treat conflicting
+    // summaries conservatively, even if another suite reported passed tests.
+    if tail.lines().any(|line| {
+        let words = line.split_whitespace().collect::<Vec<_>>();
+        match check {
+            Check::Cargo => matches!(&words[..], ["test", "result:", "FAILED.", ..]),
+            Check::Unittest => line.trim() == "FAILED" || line.trim().starts_with("FAILED ("),
+            _ => matches!(
+                &words[..],
+                ["#", "fail", n] | ["Tests", n, "failed", ..] | ["Tests:", n, "failed,", ..]
+                if positive(n)
+            ),
+        }
+    }) {
+        return "命令退出成功，但日志含失败摘要，请核对输出";
+    }
     for line in tail.lines() {
         let words = line.split_whitespace().collect::<Vec<_>>();
         let found = match check {
@@ -217,6 +233,18 @@ mod tests {
         assert!(summary(Check::Cargo, "test result: ok. 0 passed;").contains("未确认"));
         assert!(summary(Check::Cargo, "test result: ok. 1 passed;").contains("检测到"));
         assert!(summary(Check::Npm, "# pass 2").contains("检测到"));
+        for (check, log) in [
+            (Check::Npm, "# pass 2\n# fail 1"),
+            (Check::Pnpm, "Tests 5 passed\nTests 3 failed"),
+            (
+                Check::Cargo,
+                "test result: ok. 1 passed;\ntest result: FAILED. 0 passed;",
+            ),
+            (Check::Unittest, "Ran 1 test in 0.2s\nOK\nFAILED (errors=1)"),
+        ] {
+            assert!(summary(check, log).contains("失败摘要"));
+        }
+        assert!(summary(Check::Npm, "# pass 2\n# fail 0").contains("检测到"));
     }
     #[cfg(target_os = "linux")]
     #[test]

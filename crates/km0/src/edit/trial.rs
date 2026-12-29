@@ -252,7 +252,37 @@ impl Proposal {
                 fs::write(path, content)?
             }
         }
-        Ok(verify::run(&dir.0, check, cancel))
+        let report = verify::run(&dir.0, check, cancel);
+        // A successful command can rewrite the very file under review. Neither
+        // claim a pass nor launch a repair against a different set of inputs.
+        if report.exit_code.is_some() {
+            for (i, file) in self.target.files.iter().enumerate() {
+                self.verify(i)?;
+                let path = dir.0.join(&file.name);
+                let unchanged = if self.operation() == Operation::Delete {
+                    path.symlink_metadata()
+                        .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+                } else {
+                    let expected = self.replacements[i].as_ref().unwrap_or(&file.original);
+                    regular(&dir.0, &file.name).is_ok_and(|m| m.len() == expected.len() as u64)
+                        && fs::File::open(path)
+                            .and_then(|f| {
+                                let mut bytes = Vec::new();
+                                f.take(MAX as u64 + 1).read_to_end(&mut bytes)?;
+                                Ok(bytes == expected.as_bytes())
+                            })
+                            .unwrap_or(false)
+                };
+                if !unchanged {
+                    return Err(format!(
+                        "测试期间副本文件 {} 发生变化，无法确认当前提案的测试结果，未自动返工",
+                        file.name
+                    )
+                    .into());
+                }
+            }
+        }
+        Ok(report)
     }
 
     pub fn revise(
@@ -336,6 +366,27 @@ class Case(unittest.TestCase):
     assert_eq!(success.exit_code, Some(0));
     assert!(next.revise("fix", &success, |_| panic!()).is_err());
     assert!(!root.join("generated").exists());
+    assert_eq!(
+        fs::read_to_string(root.join("value.py")).unwrap(),
+        "LIMIT = 1\n"
+    );
+    fs::write(
+        root.join("tests/test_value.py"),
+        r#"import unittest
+from pathlib import Path
+class Case(unittest.TestCase):
+    def test_generated(self):
+        Path("value.py").write_text("LIMIT = 42")
+"#,
+    )
+    .unwrap();
+    assert!(
+        next.trial(Check::Unittest, &flag)
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("未自动返工")
+    );
     assert_eq!(
         fs::read_to_string(root.join("value.py")).unwrap(),
         "LIMIT = 1\n"

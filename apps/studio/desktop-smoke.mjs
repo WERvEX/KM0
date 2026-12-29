@@ -136,7 +136,11 @@ try {
                 route: null,
                 changes: [
                   { operation: "edit", name: "a.py", diff: "--- a\n+++ b\n+1\n" },
-                  { operation: "create", name: "b.py", diff: "--- /dev/null\n+++ b\n+2\n" },
+                  {
+                    operation: "create",
+                    name: "tests/b.py",
+                    diff: `--- /dev/null\n+++ b\n${"+2\n".repeat(300)}+last`,
+                  },
                 ],
               };
             if (args.request.question.includes("feedback probe"))
@@ -275,10 +279,18 @@ try {
   await message.fill("joint");
   await message.press("Enter");
   await page.getByText(/请指定一个新增路径/).waitFor();
-  await page.getByLabel("新增文件路径").fill("b.py");
+  await page.getByLabel("新增文件路径").fill("tests/b.py");
   await message.press("Enter");
   await page.getByRole("button", { name: "确认修改并新增", exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => window.request.editPath), "+ b.py\na.py");
+  assert.equal(await page.evaluate(() => window.request.editPath), "+ tests/b.py\na.py");
+  await page.getByText(/请先复核测试或构建文件/).waitFor();
+  await page.getByRole("button", { name: "查看 tests/b.py 差异" }).press("Enter");
+  await page.getByText("差异行 1–300 / 301").waitFor();
+  assert.equal(await page.locator("details[data-file]").last().locator("pre span").count(), 300);
+  await click("下一段");
+  await page.getByText("+last", { exact: true }).waitFor();
+  await click("上一段");
+  await page.getByText("差异行 1–300 / 301").waitFor();
   await click("放弃");
   const archive = async () => {
     await click("归档对话");
