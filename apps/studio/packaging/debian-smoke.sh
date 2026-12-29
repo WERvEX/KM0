@@ -36,10 +36,12 @@ isolated_dpkg -i "$work/new.deb"
 cmp "$work/repacked/usr/bin/km0-studio" "$root/usr/bin/km0-studio"
 test "$(dpkg-query --admindir="$root/var/lib/dpkg" -W -f='${Version}' km0-studio)" = "$version"
 test -x "$root/usr/bin/km0-studio"
+cmp apps/studio/optional/runner/studio.py "$root/usr/share/km0-studio/runner/studio.py"
 test -s "$root/usr/share/applications/dev.km0.studio.desktop"
 "$root/usr/bin/km0" status >/dev/null
 test "$(cat "$data")" = keep
 isolated_dpkg --purge km0-studio
 test ! -e "$root/usr/bin/km0-studio"
+test ! -e "$root/usr/share/km0-studio/runner/studio.py"
 test ! -e "$root/usr/bin/km0"
 test "$(cat "$data")" = keep

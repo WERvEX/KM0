@@ -15,7 +15,7 @@ Expand-Archive -LiteralPath "./studio-Windows-x64.zip" -DestinationPath $portabl
 $setup = Resolve-Path "./studio-Windows-x64.exe"
 $installer = Start-Process -FilePath $setup -ArgumentList "/S" -Wait -PassThru
 if ($installer.ExitCode -ne 0) { throw "Studio installation failed" }
-foreach ($path in @($registry, $shortcut, "$folder\km0.exe", "$folder\Uninstall.exe")) {
+foreach ($path in @($registry, $shortcut, "$folder\km0.exe", "$folder\optional\runner\studio.py", "$folder\Uninstall.exe")) {
     if (!(Test-Path -LiteralPath $path)) { throw "Missing installed component $path" }
 }
 & "$PSScriptRoot/startup.ps1" -BinaryPath "$folder\km0-studio.exe"
@@ -42,7 +42,7 @@ if ($upgrade.ExitCode -ne 0 -or (Get-ItemPropertyValue $registry DisplayVersion)
 & "$PSScriptRoot/startup.ps1" -BinaryPath "$folder\km0-studio.exe"
 $uninstall = Start-Process -FilePath "$folder\Uninstall.exe" -ArgumentList "/S" -Wait -PassThru
 if ($uninstall.ExitCode -ne 0) { throw "Uninstaller failed" }
-foreach ($path in @($registry, $shortcut, "$folder\km0.exe", "$folder\km0-studio.exe", "$folder\WebView2Loader.dll")) {
+foreach ($path in @($registry, $shortcut, "$folder\km0.exe", "$folder\km0-studio.exe", "$folder\WebView2Loader.dll", "$folder\optional\runner\studio.py")) {
     if (Test-Path -LiteralPath $path) { throw "Unexpected leftover $path" }
 }
 if ((Get-Content $marker) -ne "keep") { throw "Uninstaller removed unrelated data" }

@@ -57,6 +57,8 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then ext=".exe"; fi
           mkdir studio
           cp "target/release/km0$ext" "apps/studio/src-tauri/target/release/km0-studio$ext" docs/STUDIO.md LICENSE studio/
+          mkdir -p studio/optional/runner
+          cp apps/studio/optional/runner/{README.md,studio.py} LICENSE studio/optional/runner/
           ./studio/km0"$ext" status
           if [[ "$RUNNER_OS" == Windows ]]; then
             loader=apps/studio/src-tauri/target/release/WebView2Loader.dll

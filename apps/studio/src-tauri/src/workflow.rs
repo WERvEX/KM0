@@ -11,6 +11,16 @@ fn standalone() {
         tauri::async_runtime::block_on(exercise());
         return;
     }
+    run_workflow(false)
+}
+
+#[test]
+#[ignore = "requires companions-smoke.py with a disposable TerraceMem and KM0 Runner environment"]
+fn companions() {
+    run_workflow(true)
+}
+
+fn run_workflow(companions: bool) {
     let root = env::temp_dir().join(format!("km0 workflow {}", std::process::id()));
     fs::create_dir(&root).unwrap();
     for tool in ["codex", "claude"] {
@@ -18,15 +28,26 @@ fn standalone() {
         fs::write(&path, include_str!("workflow.py")).unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
     }
-    let result = Command::new(env::current_exe().unwrap())
-        .args(["--exact", "workflow::standalone", "--nocapture"])
+    let mut cmd = Command::new(env::current_exe().unwrap());
+    cmd.args(["--exact", "workflow::standalone", "--nocapture"])
         .current_dir(&root)
         .env_clear()
         .env("HOME", &root)
         .env("PATH", format!("{}:/usr/bin:/bin", root.display()))
-        .env("KM0_WORKFLOW_CHILD", "1")
-        .status()
-        .unwrap();
+        .env("KM0_WORKFLOW_CHILD", "1");
+    if companions {
+        let port = env::var("KM0_TEST_PORT").unwrap().parse::<u16>().unwrap();
+        let file = root.join("memory.json");
+        fs::write(&file,json!({"project":root.join("样例 repo"),"port":port,"tenant_id":"studio","namespace":"smoke","user_id":"fixture","api_key":"fixture","allow_write":true}).to_string()).unwrap();
+        cmd.env("KM0_TERRACEMEM", file)
+            .env(
+                "KM0_RUNNER",
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../optional/runner/studio.py"),
+            )
+            .env("KM0_RUNNER_PYTHON", env::var_os("KM0_TEST_PYTHON").unwrap());
+    }
+    let result = cmd.status().unwrap();
     fs::remove_dir_all(root).unwrap();
     assert!(result.success());
 }
@@ -68,9 +89,9 @@ async fn exercise() {
         gateway: Some(Ok(gateway)),
         failed_question: Default::default(),
         undo: Default::default(),
-        memory: None,
+        memory: memory::load(&project),
         checkpoint: Default::default(),
-        runner: None,
+        runner: env::var_os("KM0_RUNNER").map(PathBuf::from),
         project,
         file,
         profiles: Default::default(),
@@ -81,6 +102,28 @@ async fn exercise() {
     });
     let state = || app.state::<Desktop>();
     assert!(settings(state()).unwrap().config.is_some());
+    let companions = env::var_os("KM0_RUNNER").is_some();
+    assert_eq!(settings(state()).unwrap().runner, companions);
+    assert_eq!(settings(state()).unwrap().memory, companions);
+    if companions {
+        let query = "Studio testing".to_string();
+        assert!(
+            memory::recall(state(), query.clone())
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        let receipt =
+            memory::commit_memory(state(), "Studio testing uses local Git projects.".into())
+                .await
+                .unwrap();
+        assert!(receipt.contains("已归档"), "{receipt}");
+        let entries = memory::recall(state(), query).await.unwrap();
+        assert!(
+            entries.iter().any(|v| v.contains("Studio testing")),
+            "{entries:?}"
+        );
+    }
     assert_eq!(
         project_files(state()).await.unwrap(),
         ["calc.py", "tests/test_calc.py"]
@@ -204,7 +247,7 @@ async fn exercise() {
     assert_eq!(fs::read_to_string(&path).unwrap(), "value = 0\n");
     let group = |resume| Request {
         batch: true,
-        local_batch: true,
+        local_batch: !companions,
         replan: resume,
         auto_checkpoint: !resume,
         resume,

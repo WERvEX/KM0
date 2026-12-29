@@ -36,6 +36,9 @@ Section
   !insertmacro CheckWritable "km0-studio.exe"
   !insertmacro CheckWritable "km0.exe"
   !insertmacro CheckWritable "WebView2Loader.dll"
+  !insertmacro CheckWritable "optional\runner\studio.py"
+  !insertmacro CheckWritable "optional\runner\README.md"
+  !insertmacro CheckWritable "optional\runner\LICENSE"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   File "km0-studio.exe"
@@ -46,7 +49,11 @@ Section
     File "WebView2Loader.dll"
   !endif
   !if /FileExists "optional\runner\studio.py"
-    File /r "optional"
+    SetOutPath "$INSTDIR\optional\runner"
+    File "optional\runner\studio.py"
+    File "optional\runner\README.md"
+    File "optional\runner\LICENSE"
+    SetOutPath "$INSTDIR"
   !endif
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\KM0 Studio.lnk" "$INSTDIR\km0-studio.exe" "--choose"

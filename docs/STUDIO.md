@@ -2,7 +2,7 @@
 
 目标是让 KM0 单独完成对话、任务规划、本机智能体调度、变更检查和验收。安装和启动都不应探测、下载或拉起 Runner 与 TerraceMem。两个扩展应在用户分别启用后才建立连接，禁用任意一个都保留已有项目和会话。
 
-## Windows 与 Linux x64（Preview 31）
+## Windows 与 Linux x64（Preview 32）
 
 使用便携包时请完整解压。两个平台都支持把项目目录作为启动参数传入，优先于环境变量 KM0_PROJECT_DIR，未指定时使用当前工作目录。请打开可信的 Git 项目。Runner 与 TerraceMem 可分别启用，默认不连接。两个包均为未签名开发构建。
 
@@ -94,7 +94,7 @@ Linux CI 对本次打包的 deb 用一次性 minisign 密钥签名，随后删�
 .\km0-studio.exe --project "D:\代码\My Project"
 ```
 
-启动前确保已登录的 codex.exe 或 claude.exe 在 PATH 里。也支持常规 npm 全局目录中的 .cmd 与对应的 JS 入口，需有 node.exe。KM0 直接调用入口脚本，不解析自定义批处理文件。Runner 和 Python 测试优先使用 py -3，随后查找 python.exe 与 python3.exe。使用可选 Runner 时先执行 `$env:KM0_RUNNER = (Resolve-Path .\optional\runner\studio.py).Path`。项目内文件名支持正斜杠及反斜杠。配置 JSON 里的 Windows 路径建议用正斜杠。
+启动前确保已登录的 codex.exe 或 claude.exe 在 PATH 里。也支持常规 npm 全局目录中的 .cmd 与对应的 JS 入口，需有 node.exe。KM0 直接调用入口脚本，不解析自定义批处理文件。Runner 和 Python 测试优先使用 py -3，随后查找 python.exe 与 python3.exe。使用可选 Runner 时先将 `$env:KM0_RUNNER_PYTHON` 设为已安装 km0-runner 的虚拟环境中 `Scripts\python.exe` 的绝对路径，再执行 `$env:KM0_RUNNER = (Resolve-Path .\optional\runner\studio.py).Path`。项目内文件名支持正斜杠及反斜杠。配置 JSON 里的 Windows 路径建议用正斜杠。
 
 [Studio desktop 原生工作流（Preview 28，cf1f36a）](https://github.com/WERvEX/KM0/actions/runs/52454845555) 已在 Windows 和 Ubuntu 通过。Windows MSVC 运行 Rust 测试，构建 Studio，启动临时 Git 项目，检查窗口标题、响应状态和正常退出，实际运行便携 ZIP 并验证每用户 NSIS 安装、启动、升级和卸载。此检查不验证 WebView 内完整交互或真实账户。Linux 上的 Windows GNU 交叉编译和旧 Electron CI 单独记录。
 
@@ -158,7 +158,7 @@ KM0_PROJECT_DIR=/path/to/your/repo KM0_TERRACEMEM="$HOME/.config/km0/memory.json
 
 点击「项目记忆」，单独输入检索词，选择一条事实或事件摘要插入草稿。检查内容后再发送。引用会随消息保存在本机，也可能进入后续轮次和智能体上下文。请勿引用敏感信息或不可信指令。未设置环境变量时隐藏入口。
 
-检索只向 127.0.0.1 的指定端口 POST /api/v1/memory/recall，禁止代理和重定向。服务端可能按自身配置调用外部嵌入服务或记录访问。超时 10 秒，响应上限 256 KiB，每类最多读取 5 条，跳过超过 2000 字的正文。默认只读。当前已使用模拟 HTTP 服务验证客户端协议，尚未连接真实数据库。
+检索只向 127.0.0.1 的指定端口 POST /api/v1/memory/recall，禁止代理和重定向。服务端可能按自身配置调用外部嵌入服务或记录访问。超时 10 秒，响应上限 256 KiB，每类最多读取 5 条，跳过超过 2000 字的正文。默认只读。已用 TerraceMem 0.1.0 临时内存服务验证检索和写入，尚未验证 PostgreSQL 持久化。
 
 ### 手动写入项目记忆（Preview 10）
 
@@ -178,9 +178,12 @@ KM0_PROJECT_DIR=/path/to/your/repo KM0_TERRACEMEM="$HOME/.config/km0/memory.json
 
 ### 可选的 Runner 调度（Preview 7）
 
-独立模式无需安装或启动 Runner。要使用外部调度，需要 Python 3.10 以上版本和可信的 Runner 调度脚本。解压后在预览包目录运行以下命令。源码用户可将脚本路径替换为 KM0-runner 仓库的 `src/km0_runner/studio.py` 绝对路径。
+独立模式无需安装或启动 Runner。外部调度使用 KM0 Studio 随附的适配脚本和单独安装的 km0-runner 包。已验证 KM0 Runner 0.3.1（c1dfb6d）。使用 Python 3.10 或更高版本的独立虚拟环境，将 KM0_RUNNER_PYTHON 指向其中的 Python 可执行文件。只信任自己安装的解释器、包和脚本。源码用户将脚本路径替换为 `apps/studio/optional/runner/studio.py` 的绝对路径。可在 Linux 便携版解压目录执行以下命令。
 
 ```sh
+python3 -m venv "$HOME/.venvs/km0-runner"
+export KM0_RUNNER_PYTHON="$HOME/.venvs/km0-runner/bin/python"
+"$KM0_RUNNER_PYTHON" -m pip install /path/to/KM0-runner
 KM0_PROJECT_DIR=/path/to/your/repo KM0_RUNNER="$PWD/optional/runner/studio.py" ./km0-studio
 ```
 
@@ -284,17 +287,29 @@ cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml workflow::s
 
 可选执行 `cargo build --locked` 后运行 `python3 apps/studio/codex-smoke.py`。此项要求 PATH 下有 Codex CLI，使用临时 HOME 和 CODEX_HOME，本机回环服务提供固定的 Responses 事件，检查规划、执行、复核的模型顺序和输出，以及真实 App Server 的创建和续接。python3 apps/studio/claude-smoke.py 使用真实 Claude Code 和本机 Messages 响应验证续接。两项均不验证真实账号和模型质量。
 
+### 可选扩展联调
+
+Linux 下可用单独的测试虚拟环境，安装本机可信的 KM0-runner 和 TerraceMem 源码。以下命令以两个仓库在同级目录为例。测试以隔离环境启动 TerraceMem 的本机回环服务，使用临时内存存储、测试租户和本地嵌入，验证首次检索、手动写入与再次检索。分组流程调用 Runner 的依赖排序，模拟 CLI 故障后再继续，检查已完成任务没有重复执行。测试不会连接现有数据库或真实模型账户。
+
+```sh
+export UV_PROJECT_ENVIRONMENT="$(mktemp -d)/venv"
+uv sync --project ../TerraceMem --frozen --no-dev --no-install-project
+uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" --no-deps ../TerraceMem
+uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" ../KM0-runner
+"$UV_PROJECT_ENVIRONMENT/bin/python" -B apps/studio/companions-smoke.py
+```
+
 ## 进度估算
 
-Preview 31 的整体重构进度约 95%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
+Preview 32 的整体重构进度约 95%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
 
 | 模块 | 已完成分值 / 权重 | 主要剩余工作 |
 | --- | --- | --- |
-| 独立桌面端和聊天 | 20 / 20 | 后续优化大项目启动内存与冲突恢复体验 |
-| 本机 CLI 与原生工具 | 19 / 20 | 真实账户兼容性、工具授权事件、更多网关兼容性 |
+| 独立桌面端和聊天 | 20 / 20 | 深层搜索跳转、写入开销与冲突恢复体验 |
+| 本机 CLI 与原生工具 | 19 / 20 | 真实账户和更多网关兼容性 |
 | 任务分派与学习 | 19 / 20 | 授权榜单同步与更大样本验证 |
 | 修改与验收 | 19 / 20 | 多文件回退边界、操作系统级隔离 |
-| Runner 与 TerraceMem 可选接入 | 9 / 10 | TerraceMem 真实服务联调与恢复演练 |
+| Runner 与 TerraceMem 可选接入 | 9 / 10 | PostgreSQL 持久化与服务恢复演练 |
 | 发布与兼容性 | 9 / 10 | 安装升级、发布签名和长期运行验证 |
 
 ## 试用 Rust CLI

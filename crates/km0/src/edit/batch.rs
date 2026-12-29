@@ -203,11 +203,25 @@ impl Batch {
             .filter_map(|(i, r)| r.as_ref().map(|_| i))
             .collect::<Vec<_>>();
         let input = json!({"version":1,"files":self.target.files.len(),"tasks":tasks,"done":done});
-        let mut cmd = crate::platform::tool("python3");
-        cmd.args(["-I", "-S", "-B"]).arg(script);
+        let mut cmd =
+            if let Some(python) = std::env::var_os("KM0_RUNNER_PYTHON").filter(|p| !p.is_empty()) {
+                let path = PathBuf::from(python);
+                if !path.is_absolute() || !path.is_file() {
+                    return Err(
+                        "请将 KM0_RUNNER_PYTHON 指向已安装 km0-runner 的 Python 绝对路径".into(),
+                    );
+                }
+                // Only an explicitly selected interpreter may load its site packages.
+                Command::new(path)
+            } else {
+                let mut cmd = crate::platform::tool("python3");
+                cmd.arg("-S");
+                cmd
+            };
+        cmd.args(["-I", "-B"]).arg(script);
         let response = output(
             cmd,
-            "Runner",
+            "Runner（请核对 KM0_RUNNER_PYTHON 和 km0-runner 安装）",
             &input.to_string(),
             script.parent().ok_or("Runner 路径无效")?,
             cancel,
