@@ -77,6 +77,16 @@ try {
             if (window.diskFull) throw Error("out of space");
             const rows = JSON.parse(localStorage.getItem("mock-db"));
             if ((rows.find((r) => r.id === args.id)?.revision ?? 0) !== args.expected) return null;
+            if (args.body && args.offset) {
+              const next = JSON.parse(args.body);
+              const prefix = JSON.parse(rows.find((r) => r.id === args.id).body).turns.slice(0, args.offset);
+              for (const [i, turn] of Object.entries(next.earlier ?? {})) {
+                if (turn.id !== prefix[i].id) throw Error("stale page");
+                prefix[i] = turn;
+              }
+              delete next.earlier;
+              args.body = JSON.stringify({ ...next, turns: [...prefix, ...next.turns] });
+            }
             const revision = (rows[0]?.revision ?? 0) + 1;
             localStorage.setItem(
               "mock-db",
@@ -424,6 +434,40 @@ try {
     "unsaved probe",
   );
   assert.equal(await page.evaluate(() => window.calls.filter((c) => c === "chat").length), beforeConflict);
+  // A boundary-spanning hit must not pull 249 intervening pages into JS.
+  await page.evaluate(() => {
+    const turns = Array.from({ length: 10003 }, (_, i) => ({
+      id: String(i),
+      text: `prompt ${i}`,
+      answer: i === 42 ? "deep needle" : `answer ${i}`,
+      steps: [],
+    }));
+    localStorage.setItem(
+      "mock-db",
+      JSON.stringify([{ id: "deep", revision: 1, body: JSON.stringify({ id: "deep", turns }) }]),
+    );
+  });
+  await page.reload();
+  await page.getByText("answer 10002", { exact: true }).waitFor();
+  await search.fill("deep needle");
+  await page.locator(".search-hit").waitFor();
+  await search.press("Enter");
+  const result = page.locator("section[data-hit]");
+  await result.locator("mark").waitFor();
+  assert.equal(await page.locator("article section").count(), 7);
+  assert.equal(await page.evaluate(() => window.calls.filter((c) => c === "history_page").length), 3);
+  await result.getByRole("button", { name: "验收通过" }).click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("mock-db"))[0].revision === 2);
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const saved = JSON.parse(JSON.parse(localStorage.getItem("mock-db"))[0].body);
+      return [saved.turns.length, saved.turns[42].accepted, "earlier" in saved, saved.turns.at(-1).id];
+    }),
+    [10003, true, false, "10002"],
+  );
+  await click("回到最新消息");
+  await search.press("Escape");
+  await page.getByText("answer 10002", { exact: true }).waitFor();
   await page.evaluate(() => localStorage.removeItem("mock-db"));
   await page.evaluate(() => localStorage.setItem("km0:native:1:/repo", "broken"));
   await page.reload();

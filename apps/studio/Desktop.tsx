@@ -25,7 +25,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CloseGuard } from "./CloseGuard";
 import { FilePicker } from "./FilePicker";
-import { freshId, HistoryStore } from "./history";
+import { freshId, HistoryStore, loadedTurns, needsContext } from "./history";
 import { Mark } from "./Mark";
 import { type Change, operations, PatchReview } from "./PatchReview";
 import { Profiles, type Settings } from "./Profiles";
@@ -147,6 +147,7 @@ type Report = { command: string; status: string; elapsed_ms: number; exit_code: 
 export type Thread = {
   title?: string;
   offset?: number;
+  earlier?: Record<number, Turn>;
   protected?: { id: string; index: number; saved?: boolean; parked?: boolean }[];
   archived?: boolean;
   id: string;
@@ -275,20 +276,21 @@ function Workspace({
   const chat = threads.find((t) => t.id === current);
   const unloaded = !!chat && !chat.turns.length;
 
-  const hidden = (c: Thread) => c.protected?.filter((t) => t.index < (c.offset ?? 0));
-  const activeChat = running ? threads.find((c) => c.turns.some((t) => t.id === running)) : undefined;
-  const task = activeChat?.turns.find((t) => t.id === running);
+  const hidden = (c: Thread) => c.protected?.filter((t) => t.index < (c.offset ?? 0) && !c.earlier?.[t.index]);
+  const activeChat = running ? threads.find((c) => loadedTurns(c).some((t) => t.id === running)) : undefined;
+  const task = activeChat && loadedTurns(activeChat).find((t) => t.id === running);
   const workers = task?.steps.filter((s) => s.state === "running") ?? [];
   const phase = workers.at(-1) ?? task?.steps.at(-1);
   const folders = useMemo(() => threads.filter((c) => !!c.archived === archived), [threads, archived]);
   const [hit, locate] = useState<{ id: string; query: string; position: number }>();
   useEffect(() => {
-    if (chat && (!chat.turns.length || (hit && (chat.offset ?? 0) > Math.max(0, hit.position - 3))))
+    if (chat && (!chat.turns.length || (hit && needsContext(chat, hit.position))))
       void store.older(chat, hit?.position);
   }, [store, chat, hit]);
-  const index = hit ? (chat?.turns.findIndex((t) => t.id === hit.id) ?? -1) : -1;
+  const around = hit && chat && !needsContext(chat, hit.position) ? loadedTurns(chat) : [];
+  const index = hit ? around.findIndex((t) => t.id === hit.id) : -1;
   const hitsView = index >= 0;
-  const excerpt = hitsView ? chat?.turns.slice(Math.max(0, index - 3), index + 4) : chat?.turns.slice(-limit);
+  const excerpt = hitsView ? around.slice(Math.max(0, index - 3), index + 4) : chat?.turns.slice(-limit);
   const found = useRef<HTMLElement>(null);
   function changeFilter(value: string) {
     filterBy(value);
@@ -302,7 +304,10 @@ function Workspace({
     searching ||
     draft ||
     path !== null ||
-    chat?.turns.some((t) => t.id === preview?.id || t.id === undoId || resumable.includes(t.id) || t.parked || t.saved)
+    (chat &&
+      loadedTurns(chat).some(
+        (t) => t.id === preview?.id || t.id === undoId || resumable.includes(t.id) || t.parked || t.saved,
+      ))
   );
   const project = settings.project.split(/[\\/]/).at(-1) || settings.project;
   const nativeSession = path === null && !!selected;
@@ -364,9 +369,12 @@ function Workspace({
   }
   function update(id: string, patch: (t: Turn) => Turn) {
     set((list) =>
-      list.map((c) =>
-        c.turns.some((t) => t.id === id) ? { ...c, turns: c.turns.map((t) => (t.id === id ? patch(t) : t)) } : c,
-      ),
+      list.map((c) => {
+        const pinned = Object.entries(c.earlier ?? {}).find(([, t]) => t.id === id);
+        if (pinned) return { ...c, earlier: { ...c.earlier, [pinned[0]]: patch(pinned[1]) } };
+        if (!c.turns.some((t) => t.id === id)) return c;
+        return { ...c, turns: c.turns.map((t) => (t.id === id ? patch(t) : t)) };
+      }),
     );
   }
   useEffect(() => {
@@ -411,7 +419,7 @@ function Workspace({
     }
   }, [chat, hit, limit]);
   useEffect(() => {
-    if (trial && chat?.turns.some((t) => t.id === preview?.id)) {
+    if (trial && chat && loadedTurns(chat).some((t) => t.id === preview?.id)) {
       feed.current?.querySelector("[data-pending] .trial")?.scrollIntoView({ block: "nearest" });
     }
   }, [trial, preview, chat]);
@@ -853,11 +861,11 @@ function Workspace({
                   <span>{c.title ?? c.turns[0]?.text}</span>
                   {store.needsSave(c.id) && <small className="failure">未保存</small>}
                   {store.conflicts(c.id) && <small className="failure">冲突</small>}
-                  {(hidden(c)?.some((t) => t.parked) || c.turns.some((t) => t.parked)) && (
+                  {(hidden(c)?.some((t) => t.parked) || loadedTurns(c).some((t) => t.parked)) && (
                     <Folder aria-label="已暂存" />
                   )}
-                  {c.turns.some((t) => t.id === preview?.id) && <FilePenLine aria-label="待审提案" />}
-                  {c.turns.some((t) => t.id === running) && <CircleDashed className="spin" />}
+                  {loadedTurns(c).some((t) => t.id === preview?.id) && <FilePenLine aria-label="待审提案" />}
+                  {loadedTurns(c).some((t) => t.id === running) && <CircleDashed className="spin" />}
                 </button>
               ))}
             </>
@@ -970,7 +978,7 @@ function Workspace({
         )}
         {hitsView && (
           <div className="search-context">
-            <span>第 {(chat?.offset ?? 0) + index + 1} 轮 · 附近记录，发送时将续接最新对话</span>
+            <span>第 {(hit?.position ?? 0) + 1} 轮 · 附近记录，发送时将续接最新对话</span>
             <button
               type="button"
               onClick={() => {

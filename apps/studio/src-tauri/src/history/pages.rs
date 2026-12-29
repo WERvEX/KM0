@@ -176,7 +176,7 @@ pub(super) fn prepend(
     )?;
     let previous = parse(&old, id)?;
     let next = parse(&text, id)?;
-    let prefix = previous.turns.get(..offset).ok_or_else(invalid)?;
+    let mut prefix = previous.turns.get(..offset).ok_or_else(invalid)?.to_vec();
     let suffix = &previous.turns[offset..];
     if suffix.is_empty() || suffix.len() > next.turns.len() {
         return Err(invalid());
@@ -188,6 +188,19 @@ pub(super) fn prepend(
     }
     let mut parts: std::collections::BTreeMap<&str, &RawValue> =
         serde_json::from_str(&text).map_err(|_| invalid())?;
+    // Historical search hits may have been rated or resumed. Check the
+    // exact position and identity before replacing them inside the CAS.
+    if let Some(raw) = parts.remove("earlier") {
+        let pins: std::collections::BTreeMap<usize, &RawValue> =
+            serde_json::from_str(raw.get()).map_err(|_| invalid())?;
+        for (index, replacement) in pins {
+            let prior = prefix.get_mut(index).ok_or_else(invalid)?;
+            if turn(prior)?["id"] != turn(replacement)?["id"] {
+                return Err(invalid());
+            }
+            *prior = replacement;
+        }
+    }
     let turns = prefix.iter().chain(&next.turns).collect::<Vec<_>>();
     let merged = serde_json::value::to_raw_value(&turns).map_err(|_| invalid())?;
     parts.insert("turns", &merged);
@@ -401,7 +414,12 @@ mod tests {
         assert_eq!(result["a"]["context"][3]["question"], "标题🙂 9961");
         assert_eq!(result["a"]["turns"][0]["route"], json!({"elapsed_ms":3}));
         tail.push(json!({"id":"new","text":"next","steps":[]}));
-        let updated = json!({"id":"a","turns":tail,"archived":true}).to_string();
+        let mut rated = turns[2].clone();
+        rated["accepted"] = json!(true);
+        let bad = json!({"id":"a","turns":tail,"earlier":{"1":rated}}).to_string();
+        assert!(write(&mut other, b"p", "a", 1, Some(bad), 9963).is_err());
+        let updated =
+            json!({"id":"a","turns":tail,"archived":true,"earlier":{"2":rated}}).to_string();
         assert!(write(&mut other, b"p", "a", 1, Some(updated.clone()), 9962).is_err());
         assert_eq!(
             write(&mut other, b"p", "a", 1, Some(updated.clone()), 9963).unwrap(),
@@ -417,6 +435,8 @@ mod tests {
         let merged = parse(&text, "a").unwrap();
         assert_eq!(merged.archived, Some(true));
         assert_eq!(merged.turns.len(), 10004);
+        assert_eq!(turn(merged.turns[2]).unwrap()["accepted"], true);
+        assert!(!text.contains("\"earlier\""));
         assert_eq!(turn(merged.turns[1]).unwrap(), turns[1]);
         assert_eq!(turn(merged.turns[10003]).unwrap()["id"], "new");
         assert_eq!(write(&mut db, b"p", "a", 2, None, 0).unwrap(), Some(3));

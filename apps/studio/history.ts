@@ -30,6 +30,20 @@ function decode(t: Thread, id: string) {
     ),
   };
 }
+// Search may pin a few historical turns without loading every intervening page.
+// Active operations and conflict copies must still see those pinned records.
+export function loadedTurns(chat: Thread) {
+  return chat.earlier ? [...Object.values(chat.earlier), ...chat.turns] : chat.turns;
+}
+
+export function needsContext(chat: Thread, position: number) {
+  const offset = chat.offset ?? 0;
+  for (let i = Math.max(0, position - 3); i < Math.min(offset, position + 4); i++) {
+    if (!chat.earlier?.[i]) return true;
+  }
+  return false;
+}
+
 export class HistoryStore {
   list: Thread[] = [];
   private issue = "";
@@ -126,17 +140,43 @@ export class HistoryStore {
     if (!this.list.includes(chat)) return false;
     const [slice] = this.slices([chat]);
     if (!slice) return false;
-    const turns: Thread["turns"] = [];
     try {
-      do {
-        const page = JSON.parse(await invoke<string>("history_page", { slice }));
-        if (!Array.isArray(page) || page.length !== Math.min(40, slice.end)) throw Error();
-        turns.unshift(...page);
-        slice.end -= page.length;
-      } while (target !== undefined && slice.end > Math.max(0, target - 3));
+      const read = async (end: number) => {
+        const page = JSON.parse(await invoke<string>("history_page", { slice: { ...slice, end } }));
+        if (!Array.isArray(page) || page.length !== Math.min(40, end)) throw Error();
+        return decode({ ...chat, turns: page }, chat.id).turns;
+      };
+      let loaded: Thread;
+      const offset = chat.offset;
+      const earlier = { ...chat.earlier };
+      if (chat.turns.length && target !== undefined && target + 4 <= offset - 40) {
+        // Read only the one or two pages crossing the seven-turn excerpt.
+        const start = Math.max(0, target - 3);
+        const stop = target + 4;
+        let end = offset - Math.floor((offset - stop) / 40) * 40;
+        while (end > start) {
+          const page = await read(end);
+          const base = end - page.length;
+          for (const [i, t] of page.entries()) {
+            const position = base + i;
+            if (position >= start && position < stop) earlier[position] ??= t;
+          }
+          end = base;
+        }
+        loaded = { ...chat, earlier };
+      } else {
+        const page = await read(offset);
+        const base = offset - page.length;
+        const turns = page.map((t, i) => earlier[base + i] ?? t);
+        for (let i = base; i < offset; i++) delete earlier[i];
+        loaded = {
+          ...chat,
+          offset: base,
+          turns: [...turns, ...chat.turns],
+          earlier: Object.keys(earlier).length ? earlier : undefined,
+        };
+      }
       if (!this.list.includes(chat) || this.revisions.get(chat.id) !== slice.revision) return false;
-      const loaded = decode({ ...chat, offset: slice.end, turns }, chat.id);
-      loaded.turns.push(...chat.turns);
       this.list = this.list.map((t) => (t === chat ? loaded : t));
       if (this.issue === pageError) this.issue = "";
       this.changed();
@@ -222,7 +262,7 @@ export class HistoryStore {
     if (!this.blocked.has(chat.id) || !this.list.includes(chat)) return;
     const copy: Thread = {
       id: freshId(),
-      turns: chat.turns.map(({ text, path, answer, error, critique, fallback, decision, operation }, index) => ({
+      turns: loadedTurns(chat).map(({ text, path, answer, error, critique, fallback, decision, operation }, index) => ({
         id: freshId(),
         text: index === 0 ? `[本地副本] ${text}` : text,
         path,
