@@ -13,6 +13,9 @@ struct Binding {
     thread: String,
 }
 pub struct Sessions {
+    // The separate lock survives atomic replacement of the binding file. The
+    // OS releases it on process exit, even if a CLI crashes or Studio is killed.
+    _lease: fs::File,
     file: PathBuf,
     entries: Vec<Binding>,
 }
@@ -25,12 +28,29 @@ impl Sessions {
             return Err("对话编号无效".into());
         }
         let file = root.join(format!("{chat}.json"));
+        fs::create_dir_all(root)?;
+        let lease = fs::OpenOptions::new()
+            .read(true)
+            .append(true)
+            .create(true)
+            .open(file.with_extension("lock"))?;
+        match lease.try_lock() {
+            Ok(()) => {}
+            Err(fs::TryLockError::WouldBlock) => {
+                return Err("其他窗口正在使用该原生会话，请等待完成后再发送".into());
+            }
+            Err(fs::TryLockError::Error(e)) => return Err(e.into()),
+        }
         let entries = match fs::read(&file) {
             Ok(data) => serde_json::from_slice(&data)?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
             Err(e) => return Err(e.into()),
         };
-        Ok(Self { file, entries })
+        Ok(Self {
+            _lease: lease,
+            file,
+            entries,
+        })
     }
     pub fn find(&self, project: &Path, profile: &str, model: &str) -> Option<&str> {
         self.entries
@@ -56,10 +76,7 @@ impl Sessions {
             model: model.to_owned(),
             thread,
         });
-        fs::create_dir_all(self.file.parent().unwrap())?;
-        let temp = self.file.with_extension("tmp");
-        fs::write(&temp, serde_json::to_vec(&self.entries)?)?;
-        fs::rename(temp, self.file)?;
+        super::checkpoints::write(&self.file, &serde_json::to_vec(&self.entries)?)?;
         Ok(())
     }
 }
@@ -90,6 +107,16 @@ mod tests {
                 .find(Path::new("app"), "lead", "v1")
                 .is_none()
         );
+        assert!(Sessions::load(&root, "42").is_err());
+        drop(sessions);
+        let reopened = Sessions::load(&root, "42").unwrap();
+        reopened
+            .save(Path::new("app"), "other", "v1", "thread-B".into())
+            .unwrap();
+        let both = Sessions::load(&root, "42").unwrap();
+        assert_eq!(both.find(Path::new("app"), "lead", "v1"), Some("thread-A"));
+        assert_eq!(both.find(Path::new("app"), "other", "v1"), Some("thread-B"));
+        drop(both);
         fs::remove_dir_all(root).unwrap();
     }
 }
