@@ -1,7 +1,7 @@
 # Execute the Studio GUI in a disposable Git project on a native Windows runner.
 param([string]$BinaryPath = "apps/studio/src-tauri/target/release/km0-studio.exe")
 $ErrorActionPreference = "Stop"
-$project = Join-Path $env:RUNNER_TEMP "km0 studio sample"
+$project = Join-Path $env:RUNNER_TEMP ("km0 studio sample " + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $project | Out-Null
 git -C $project init -q
 if ($LASTEXITCODE -ne 0) { throw "Git initialization failed" }
@@ -17,6 +17,8 @@ try {
             Start-Sleep -Seconds 3
             $studio.Refresh()
             if ($studio.HasExited -or !$studio.Responding) { throw "Studio failed during startup" }
+            python "$PSScriptRoot/native-smoke.py" "$project"
+            if ($LASTEXITCODE -ne 0) { throw "WebView did not open the expected project" }
             Write-Host "Studio opened a responsive native window"
             break
         }
