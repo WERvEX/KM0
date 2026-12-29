@@ -883,6 +883,14 @@ function Workspace({
             <ShieldCheck /> 本机 CLI · 写入需确认
           </button>
         </header>
+        {settings.profile_error && (
+          <div role="alert" className="native-notice">
+            智能体配置读取失败。仍可浏览对话和查看本地 Git 状态。
+            <button type="button" onClick={() => edit(true)}>
+              检查配置
+            </button>
+          </div>
+        )}
         {storageWarning && (
           <div role="alert" className="native-notice">
             {storageWarning}

@@ -114,7 +114,9 @@ KM0_PROJECT_DIR=/path/to/your/repo ./km0-studio
 - 发送问题前选择自动调度或直接指定配置。指定配置只调用一次。自动模式由主模型判断难度，直接回答或委派后复核。默认最多三次调用。配置 ID 由 KM0 核对，CLI 本身的模型映射、账户和收费规则仍由 CLI 管理。
 - 点击「停止」取消当前模型任务。单次模型调用限时 5 分钟，输出上限 2 MiB。验收标记可以撤销。关闭窗口会取消在途模型任务。默认使用只读问答和文本提案。原生编辑需要在本轮手动开启。文件写入和项目测试由你确认，无需常驻服务。
 - Studio 在应用本地数据目录的 history.sqlite3 按项目路径保存对话，未经加密。自动调度时，新问题附带当前对话最近四轮成功问答的截断文本，问题与回复分别取前 1000 和 3000 个 UTF-16 单元。自动委派也会共享这部分内容。不会自动拼接 `/status` 的输出。开启新对话可隔离上下文。
-- 内置配置写入系统应用配置目录下的 dev.km0.studio/profiles.json。也可设置 `KM0_PROFILES` 为已有配置的绝对路径（格式见下文），此时桌面配置面板只读。修改外部配置后请重启应用。不要在模型 ID、专长或对话中输入密码和密钥。
+- 内置配置写入系统应用配置目录下的 dev.km0.studio/profiles.json。也可设置 `KM0_PROFILES` 为已有配置的绝对路径（格式见下文），此时桌面配置面板只读。文件变化后，旧窗口会暂停保存配置和启动新的智能体请求。在「智能体 → 从磁盘重新载入配置」确认后按新配置继续。不要在模型 ID、专长或对话中输入密码和密钥。
+
+配置损坏时，历史对话和本地 Git 状态仍可用。点击「检查配置」可查看文件位置与错误。内置配置可手动修正后重新载入，或勾选保留原文件，在面板里重新填写并保存。原件以同目录的 profiles.invalid-时间戳.json 保留。若原件不能安全备份则拒绝重建。外部配置保持只读。
 
 ### 项目反馈与协作
 
@@ -252,6 +254,12 @@ pnpm studio:build
 KM0_CHROMIUM=/usr/bin/chromium node apps/studio/smoke.mjs
 KM0_CHROMIUM=/usr/bin/chromium node apps/studio/desktop-smoke.mjs
 node --experimental-strip-types --test apps/studio/scores.test.mjs
+```
+
+Linux 还可在安装 xvfb、xauth、xdotool 与 dbus 后运行以下原生检查。脚本在独立临时目录中初始化 Git 仓库，启动真实 WebKit 窗口，输入 /status 并核对 SQLite 里的结果。它结束测试进程，不验证正常关闭。Windows CI 另用唯一项目目录验证 WebView 已通过 IPC 初始化对应项目数据库，检查窗口响应和正常退出。
+
+```sh
+xvfb-run -a dbus-run-session -- python3 apps/studio/packaging/native-smoke.py apps/studio/src-tauri/target/debug/km0-studio
 ```
 
 已用 Playwright 安装 Chromium 时可以省略 KM0_CHROMIUM。desktop-smoke.mjs 使用生产 React 入口和模拟 IPC，核对评分、分组失败恢复、更新确认、归档移除和并发记录保护。

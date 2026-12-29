@@ -51,6 +51,7 @@ def linux(binary):
         process = subprocess.Popen([binary, "--project", project], env=env)
         try:
             wait_for(db, project, process)
+            time.sleep(1)  # allow React to mount after the initial IPC response
             window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--pid", str(process.pid), "--name", "KM0 Studio"], text=True).splitlines()[-1]
             subprocess.run(["xdotool", "windowfocus", window, "mousemove", "--window", window, "600", "660", "click", "1"], check=True)
             time.sleep(0.25)

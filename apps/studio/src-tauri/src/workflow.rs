@@ -2,7 +2,7 @@
 use super::*;
 use km0::verify::Check;
 use serde_json::json;
-use std::{os::unix::fs::PermissionsExt, process::Command};
+use std::{fs, os::unix::fs::PermissionsExt, process::Command};
 
 #[test]
 fn standalone() {
@@ -73,12 +73,14 @@ async fn exercise() {
         runner: None,
         project,
         file,
+        profiles: Default::default(),
         sessions: root.join("sessions"),
         proposal: Default::default(),
         external: true,
         active: Default::default(),
     });
     let state = || app.state::<Desktop>();
+    assert!(settings(state()).unwrap().config.is_some());
     assert_eq!(
         project_files(state()).await.unwrap(),
         ["calc.py", "tests/test_calc.py"]

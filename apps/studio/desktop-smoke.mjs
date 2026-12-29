@@ -55,8 +55,11 @@ try {
           case "harness_version":
             return "1.2.3";
           case "settings":
+            if (localStorage.getItem("broken-config")) return { ...settings, config: null, profile_error: "bad JSON" };
             return settings;
           case "configure":
+            window.repair = args.repair;
+            localStorage.removeItem("broken-config");
             settings.config = args.config;
             window.config = args.config;
             return settings;
@@ -288,6 +291,24 @@ try {
     .filter({ hasText: /无法读取原对话/ })
     .waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem("km0:native:1:/repo")), "broken");
+  await page.evaluate(() => {
+    localStorage.removeItem("km0:native:1:/repo");
+    localStorage.setItem("broken-config", "1");
+  });
+  await page.reload();
+  await click("检查配置");
+  assert(await page.getByRole("button", { name: "保存配置" }).isDisabled());
+  await page.getByRole("checkbox", { name: /保留原文件/ }).check();
+  await click("保存配置");
+  assert.equal(await page.evaluate(() => window.repair), true);
+  await page.getByRole("button", { name: "检查配置" }).waitFor({ state: "detached" });
+  await page
+    .getByRole("button", { name: /智能体/ })
+    .first()
+    .click();
+  await page.getByText("从磁盘重新载入配置").click();
+  await click("确认重新载入");
+  await page.locator("dialog[open]").waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
   console.log("Studio desktop IPC smoke passed");
 } finally {

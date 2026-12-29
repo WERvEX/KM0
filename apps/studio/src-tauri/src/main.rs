@@ -5,6 +5,7 @@ mod drafts;
 mod fallback;
 mod history;
 mod memory;
+mod profiles;
 mod sessions;
 mod startup;
 mod updates;
@@ -14,7 +15,7 @@ use km0::edit::Operation;
 use km0::{Config, Stage, invoke, routing};
 use serde::Serialize;
 use std::{
-    env, fs,
+    env,
     path::PathBuf,
     sync::{
         Arc, Mutex,
@@ -46,6 +47,7 @@ struct Desktop {
     runner: Option<PathBuf>,
     project: PathBuf,
     file: PathBuf,
+    profiles: profiles::Snapshot,
     sessions: PathBuf,
     proposal: Mutex<Option<Pending>>,
     external: bool,
@@ -54,6 +56,7 @@ struct Desktop {
 
 #[derive(Serialize)]
 struct Settings {
+    profile_error: Option<String>,
     fallback: Option<String>,
     fallback_error: Option<String>,
     memory: bool,
@@ -66,18 +69,19 @@ struct Settings {
 }
 
 impl Desktop {
-    fn settings(&self) -> Result<Settings, String> {
-        let config = match fs::read(&self.file) {
-            Ok(bytes) => {
-                let config: Config =
-                    serde_json::from_slice(&bytes).map_err(|e| format!("配置格式错误：{e}"))?;
-                config.validate().map_err(|e| e.to_string())?;
-                Some(config)
-            }
-            Err(e) if !self.external && e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => return Err(format!("无法读取配置 {}：{e}", self.file.display())),
+    fn config(&self) -> Result<Config, String> {
+        self.profiles
+            .read(&self.file, self.external, false)?
+            .ok_or("请先配置智能体".into())
+    }
+    fn settings(&self, reload: bool) -> Settings {
+        let (config, profile_error) = match self.profiles.read(&self.file, self.external, reload) {
+            Ok(c) => (c, None),
+            Err(e) => (None, Some(format!("{} · {}", self.file.display(), e))),
         };
-        Ok(Settings {
+        Settings {
+            config,
+            profile_error,
             fallback: self
                 .gateway
                 .as_ref()
@@ -97,9 +101,8 @@ impl Desktop {
             runner: self.runner.is_some(),
             checks: km0::verify::available(&self.project),
             project: self.project.display().to_string(),
-            config,
             external: self.external,
-        })
+        }
     }
     fn cancel(&self, id: Option<&str>) {
         if let Some((key, flag)) = self.active.lock().unwrap().as_ref() {
@@ -112,11 +115,11 @@ impl Desktop {
 
 #[tauri::command]
 fn settings(desktop: State<Desktop>) -> Result<Settings, String> {
-    desktop.settings()
+    Ok(desktop.settings(true))
 }
 
 #[tauri::command]
-fn configure(desktop: State<Desktop>, config: Config) -> Result<Settings, String> {
+fn configure(desktop: State<Desktop>, config: Config, repair: bool) -> Result<Settings, String> {
     if desktop.external {
         return Err("请在外部配置文件中修改".into());
     }
@@ -124,14 +127,8 @@ fn configure(desktop: State<Desktop>, config: Config) -> Result<Settings, String
     if active.is_some() {
         return Err("任务执行中，暂时不能更改配置".into());
     }
-    config.validate().map_err(|e| e.to_string())?;
-    let bytes = serde_json::to_vec_pretty(&config).map_err(|e| e.to_string())?;
-    let temp = desktop.file.with_extension("tmp");
-    fs::create_dir_all(desktop.file.parent().unwrap())
-        .and_then(|_| fs::write(&temp, bytes))
-        .and_then(|_| fs::rename(&temp, &desktop.file))
-        .map_err(|e| format!("保存配置失败：{e}"))?;
-    desktop.settings()
+    desktop.profiles.save(&desktop.file, &config, repair)?;
+    Ok(desktop.settings(false))
 }
 
 #[tauri::command]
@@ -505,7 +502,7 @@ async fn critique(
         if active.is_some() {
             return Err("已有任务正在运行".into());
         }
-        let config = desktop.settings()?.config.ok_or("请先配置智能体")?;
+        let config = desktop.config()?;
         let pending = desktop.proposal.lock().unwrap();
         let item = pending
             .as_ref()
@@ -586,7 +583,7 @@ async fn chat(
         let config = if request.operation == Operation::Delete {
             None
         } else {
-            Some(desktop.settings()?.config.ok_or("请先配置智能体")?)
+            Some(desktop.config()?)
         };
         desktop.failed_question.lock().unwrap().take();
         *active = Some((request.id.clone(), cancel.clone()));
@@ -700,7 +697,7 @@ async fn trial(
             if item.batch || item.proposal.operation() == Operation::Delete {
                 return Err("分组或删除提案不支持返工".into());
             }
-            let config = desktop.settings()?.config.ok_or("请先配置智能体")?;
+            let config = desktop.config()?;
             let p = config.get(&item.author).map_err(|e| e.to_string())?;
             if p.model() != item.model || p.codex_model().is_some() != item.codex {
                 return Err("原智能体配置已变化，请重新生成提案".into());
@@ -837,6 +834,7 @@ fn main() {
                     .map(PathBuf::from),
                 project,
                 file,
+                profiles: Default::default(),
                 sessions: app.path().app_local_data_dir()?.join("sessions"),
                 proposal: Mutex::new(None),
                 external: external.is_some(),

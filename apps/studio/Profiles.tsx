@@ -6,6 +6,7 @@ import { importScores, type Profile } from "./scores";
 
 type Config = { primary: string; profiles: Record<string, Profile> };
 export type Settings = {
+  profile_error?: string | null;
   fallback: string | null;
   fallback_error: string | null;
   runner: boolean;
@@ -65,6 +66,7 @@ function Diagnostics() {
   );
 }
 export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s: Settings) => void }) {
+  const [repair, allowRepair] = useState(false);
   const [snapshot, paste] = useState("");
   const [notice, notify] = useState("");
   const [profiles, set] = useState(() => Object.entries(settings.config?.profiles ?? {}));
@@ -100,7 +102,7 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
     lock(true);
     try {
       const config = { primary: lead, profiles: Object.fromEntries(profiles) };
-      onSave(await invoke<Settings>("configure", { config }));
+      onSave(await invoke<Settings>("configure", { config, repair }));
     } catch (e) {
       fail(String(e));
     } finally {
@@ -113,7 +115,38 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
       <Diagnostics />
       {settings.fallback && <p>问答失败后可手动使用 API 兜底 · {settings.fallback}</p>}
       {settings.fallback_error && <p role="alert">{settings.fallback_error}</p>}
-      <fieldset disabled={busy || settings.external}>
+      <details>
+        <summary>从磁盘重新载入配置</summary>
+        <p>放弃此面板未保存的更改，并使用磁盘上最新的智能体配置。</p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            lock(true);
+            try {
+              onSave(await invoke<Settings>("settings"));
+            } catch (e) {
+              fail(String(e));
+            } finally {
+              lock(false);
+            }
+          }}
+        >
+          确认重新载入
+        </button>
+      </details>
+      {settings.profile_error && (
+        <div className="native-notice">
+          <p role="alert">{settings.profile_error}</p>
+          {!settings.external && (
+            <label>
+              <input type="checkbox" checked={repair} disabled={busy} onChange={(e) => allowRepair(e.target.checked)} />
+              保存时先在同目录保留原文件（profiles.invalid-时间戳.json），再用新配置重建。备份失败将停止保存。
+            </label>
+          )}
+        </div>
+      )}
+      <fieldset disabled={busy || settings.external || (!!settings.profile_error && !repair)}>
         {!settings.external && (
           <details>
             <summary>导入模型评分快照</summary>
