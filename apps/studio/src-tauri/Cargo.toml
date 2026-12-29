@@ -2,7 +2,7 @@
 
 [package]
 name = "km0-studio"
-version = "2.0.0-preview.20"
+version = "2.0.0-preview.21"
 edition = "2024"
 license = "Apache-2.0"
 
@@ -18,6 +18,7 @@ reqwest = { version = "0.13", default-features = false }
 tokio = { version = "1", features = ["time"] }
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 
 [features]
 default = ["custom-protocol"]

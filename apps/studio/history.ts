@@ -1,0 +1,134 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { Thread } from "./Desktop";
+
+type Row = { id: string; revision: number; body: string | null };
+function decode(t: Thread, id: string) {
+  if (
+    !id ||
+    typeof id !== "string" ||
+    t.id !== id ||
+    !Array.isArray(t.turns) ||
+    !t.turns.length ||
+    t.turns.some((r) => typeof r.id !== "string" || typeof r.text !== "string" || !Array.isArray(r.steps))
+  )
+    throw Error("Invalid thread");
+  return {
+    ...t,
+    turns: t.turns.map((r) =>
+      r.answer || r.error
+        ? r
+        : {
+            ...r,
+            error: "暂无完成记录，可能仍在其他窗口运行",
+            steps: r.steps.map((s) => (s.state === "running" ? { ...s, state: "failed" as const } : s)),
+          },
+    ),
+  };
+}
+export class HistoryStore {
+  list: Thread[] = [];
+  warning = "";
+  private revisions = new Map<string, number>();
+  private cursor = 0;
+  private pending = Promise.resolve();
+  private generation = 0;
+  private reading = false;
+  private blocked = new Set<string>();
+  private unavailable = false;
+  changed = () => {};
+
+  static async open(project: string) {
+    const store = new HistoryStore();
+    try {
+      let rows = await invoke<Row[] | null>("read_history", { since: 0, legacy: null });
+      if (rows === null) {
+        const key = `km0:native:1:${project}`;
+        const raw = localStorage.getItem(key);
+        const threads: Thread[] = JSON.parse(raw ?? "[]");
+        const legacy = threads.map((t) => {
+          decode(t, t.id);
+          return { id: t.id, body: JSON.stringify(t) };
+        });
+        rows = await invoke<Row[]>("read_history", { since: 0, legacy });
+        store.merge(rows);
+        if (
+          raw !== null &&
+          localStorage.getItem(key) === raw &&
+          rows.length === legacy.length &&
+          rows.every((r, i) => r.body === legacy[i]?.body)
+        )
+          localStorage.removeItem(key);
+      } else store.merge(rows);
+    } catch {
+      store.unavailable = true;
+      store.warning = "无法读取原对话。本窗口暂停保存，避免覆盖已有记录。";
+    }
+    return store;
+  }
+
+  private merge(rows: Row[]) {
+    const changes = rows.filter((r) => !this.blocked.has(r.id) && r.revision > (this.revisions.get(r.id) ?? 0));
+    const additions = changes.flatMap((r) => (r.body === null ? [] : [decode(JSON.parse(r.body), r.id)]));
+    const ids = new Set(changes.map((r) => r.id));
+    for (const r of changes) this.revisions.set(r.id, r.revision);
+    if (changes.length) this.list = [...additions, ...this.list.filter((t) => !ids.has(t.id))];
+    this.cursor = Math.max(this.cursor, rows[0]?.revision ?? 0);
+    if (changes.length) this.changed();
+  }
+
+  async sync() {
+    if (this.unavailable || this.reading) return;
+    this.reading = true;
+    const token = this.generation;
+    try {
+      await this.pending;
+      const rows = await invoke<Row[]>("read_history", { since: this.cursor, legacy: null });
+      if (token === this.generation) this.merge(rows);
+    } catch {
+      this.warning = "无法同步对话，请检查本地存储。";
+      this.changed();
+    } finally {
+      this.reading = false;
+    }
+  }
+
+  private persist(id: string, next: Thread | null, commit = false) {
+    this.generation++;
+    let saved = false;
+    const operation = this.pending.then(async () => {
+      if (this.unavailable || this.blocked.has(id)) return;
+      try {
+        const revision = await invoke<number | null>("write_history", {
+          id,
+          expected: this.revisions.get(id) ?? 0,
+          body: next ? JSON.stringify(next) : null,
+        });
+        if (revision === null) {
+          this.blocked.add(id);
+          this.warning = "其他窗口已更改对话。冲突对话已暂停保存，请保留本窗口的新内容后重新打开项目。";
+        } else {
+          this.revisions.set(id, revision);
+          saved = true;
+          if (commit)
+            this.list = next ? this.list.map((t) => (t.id === id ? next : t)) : this.list.filter((t) => t.id !== id);
+        }
+      } catch {
+        this.warning = "无法保存对话，请检查本地存储空间。";
+      }
+      if (commit || !saved) this.changed();
+    });
+    this.pending = operation;
+    return operation.then(() => saved);
+  }
+
+  edit(transform: (list: Thread[]) => Thread[]) {
+    const before = new Map(this.list.map((t) => [t.id, t]));
+    this.list = transform(this.list);
+    for (const t of this.list) if (before.get(t.id) !== t) void this.persist(t.id, t);
+    this.changed();
+  }
+  organize(chat: Thread, action: "archive" | "restore" | "remove") {
+    if (!this.list.includes(chat)) return Promise.resolve(false);
+    return this.persist(chat.id, action === "remove" ? null : { ...chat, archived: action === "archive" }, true);
+  }
+}

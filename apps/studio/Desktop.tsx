@@ -23,8 +23,9 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FilePicker } from "./FilePicker";
+import { HistoryStore } from "./history";
 import { Mark } from "./Mark";
 import { Profiles, type Settings } from "./Profiles";
 import { Elapsed, Pulse } from "./Pulse";
@@ -139,7 +140,7 @@ type Turn = {
 };
 type Change = { operation: Operation; name: string; diff: string };
 type Report = { command: string; status: string; elapsed_ms: number; exit_code: number | null; tail: string };
-type Thread = { archived?: boolean; id: string; turns: Turn[]; agent?: string };
+export type Thread = { archived?: boolean; id: string; turns: Turn[]; agent?: string };
 const FileDiff = memo(function FileDiff({ change, first }: { change: Change; first: boolean }) {
   const diff = change.diff.split("\n").slice(2).join("\n");
   const added = diff.match(/^\+/gm)?.length ?? 0;
@@ -165,68 +166,56 @@ const FileDiff = memo(function FileDiff({ change, first }: { change: Change; fir
     </details>
   );
 });
-function restore(key: string): { threads: Thread[]; raw?: string | null } {
-  try {
-    const raw = localStorage.getItem(key);
-    const threads = JSON.parse(raw ?? "[]") as Thread[];
-    const ids = new Set<string>();
-    for (const t of threads) {
-      if (
-        !t.id ||
-        typeof t.id !== "string" ||
-        ids.has(t.id) ||
-        !Array.isArray(t.turns) ||
-        t.turns.some((r) => typeof r.text !== "string" || !Array.isArray(r.steps))
-      )
-        throw new Error();
-      ids.add(t.id);
-    }
-    return {
-      raw,
-      threads: threads.map((t) => ({
-        ...t,
-        turns: t.turns.map((r) =>
-          r.answer || r.error
-            ? r
-            : {
-                ...r,
-                error: "上次运行中断，未自动重试",
-                steps: r.steps.map((s) => (s.state === "running" ? { ...s, state: "failed" as const } : s)),
-              },
-        ),
-      })),
-    };
-  } catch {
-    return { threads: [] };
-  }
-}
-
 export function Desktop() {
   const [settings, save] = useState<Settings>();
+  const [store, load] = useState<HistoryStore>();
   const [error, fail] = useState("");
   useEffect(() => {
     invoke<Settings>("settings")
-      .then(save)
+      .then(async (s) => {
+        load(await HistoryStore.open(s.project));
+        save(s);
+      })
       .catch((e) => fail(String(e)));
   }, []);
-  if (!settings)
+  if (!settings || !store)
     return (
       <div className="empty">
         <Mark />
         <p>{error || "正在打开工作区…"}</p>
       </div>
     );
-  return <Workspace settings={settings} save={save} />;
+  return <Workspace store={store} settings={settings} save={save} />;
 }
 
-function Workspace({ settings, save }: { settings: Settings; save: (s: Settings) => void }) {
-  const key = `km0:native:1:${settings.project}`;
-  const [initial] = useState(() => restore(key));
-  const lastStored = useRef(initial.raw);
-  const [threads, set] = useState(initial.threads);
-  const [storageWarning, storageError] = useState(
-    initial.raw === undefined ? "无法读取原对话。本窗口暂停保存，避免覆盖已有记录。" : "",
-  );
+function Workspace({
+  settings,
+  save,
+  store,
+}: {
+  settings: Settings;
+  save: (s: Settings) => void;
+  store: HistoryStore;
+}) {
+  const [threads, render] = useState(store.list);
+  const [storageWarning, storageError] = useState(store.warning);
+  const set = (transform: (list: Thread[]) => Thread[]) => store.edit(transform);
+  useLayoutEffect(() => {
+    store.changed = () => {
+      render(store.list);
+      storageError(store.warning);
+    };
+    return () => {
+      store.changed = () => {};
+    };
+  }, [store]);
+  const [limit, show] = useState(40);
+  const anchor = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (limit > 40 && anchor.current !== null && feed.current)
+      feed.current.scrollTop += feed.current.scrollHeight - anchor.current;
+    anchor.current = null;
+  }, [limit]);
   const [archived, viewArchive] = useState(false);
   const [current, open] = useState(() => threads.find((t) => !t.archived)?.id ?? "");
   const removeDialog = useRef<HTMLDialogElement>(null);
@@ -327,6 +316,7 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     search(false);
     allowTeam(false);
     askUndo("");
+    show(40);
     open(id);
     pick(
       previous
@@ -344,45 +334,35 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
     input.current?.focus();
   }
   function update(id: string, patch: (t: Turn) => Turn) {
-    set((list) => list.map((c) => ({ ...c, turns: c.turns.map((t) => (t.id === id ? patch(t) : t)) })));
+    set((list) =>
+      list.map((c) =>
+        c.turns.some((t) => t.id === id) ? { ...c, turns: c.turns.map((t) => (t.id === id ? patch(t) : t)) } : c,
+      ),
+    );
   }
-  const saveHistory = useCallback(
-    (next: Thread[]) => {
-      if (lastStored.current === undefined) return false;
-      try {
-        const raw = JSON.stringify(next);
-        const stored = localStorage.getItem(key);
-        if (stored !== lastStored.current && stored !== raw) {
-          storageError("其他窗口已更改对话。本窗口暂停保存，请保留新内容后重新打开项目。");
-          return false;
-        }
-        if (stored !== raw) localStorage.setItem(key, raw);
-        lastStored.current = raw;
-        storageError("");
-        return true;
-      } catch {
-        storageError("无法保存对话，请检查本地存储空间。");
-        return false;
-      }
-    },
-    [key],
-  );
-  function organize(action: "archive" | "restore" | "remove") {
+  useEffect(() => {
+    if (protectedChat) return;
+    const refresh = () => {
+      if (!document.hidden) void store.sync();
+    };
+    window.addEventListener("focus", refresh);
+    const timer = setInterval(refresh, 3000);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      clearInterval(timer);
+    };
+  }, [store, protectedChat]);
+  async function organize(action: "archive" | "restore" | "remove") {
     if (!chat || protectedChat || (action === "remove" && !chat.archived)) return;
-    const next =
-      action === "remove"
-        ? threads.filter((t) => t.id !== chat.id)
-        : threads.map((t) => (t.id === chat.id ? { ...t, archived: action === "archive" } : t));
-    if (!saveHistory(next)) return;
-    set(next);
+    decide(true);
+    const saved = await store.organize(chat, action);
+    decide(false);
+    if (!saved) return;
     filterBy("");
     removeDialog.current?.close();
     if (action === "restore") viewArchive(false);
     else navigate("");
   }
-  useEffect(() => {
-    if (threads !== initial.threads) saveHistory(threads);
-  }, [threads, initial, saveHistory]);
   useEffect(() => {
     if (editing) modal.current?.showModal();
     else modal.current?.close();
@@ -909,7 +889,19 @@ function Workspace({ settings, save }: { settings: Settings; save: (s: Settings)
                 </div>
               </div>
             )}
-            {chat?.turns.map((t) => (
+            {chat && chat.turns.length > limit && (
+              <button
+                type="button"
+                className="pill"
+                onClick={() => {
+                  anchor.current = feed.current?.scrollHeight ?? null;
+                  show(limit + 40);
+                }}
+              >
+                查看更早记录（剩余 {chat.turns.length - limit} 条）
+              </button>
+            )}
+            {chat?.turns.slice(-limit).map((t) => (
               <section key={t.id}>
                 <div className="bubble">{t.text}</div>
                 <div className="identity">

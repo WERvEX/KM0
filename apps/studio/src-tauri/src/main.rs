@@ -3,6 +3,7 @@
 mod checkpoints;
 mod drafts;
 mod fallback;
+mod history;
 mod memory;
 mod sessions;
 mod startup;
@@ -847,6 +848,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             startup::open_project,
+            history::read_history,
+            history::write_history,
             updates::update_info,
             updates::check_update,
             updates::download_update,

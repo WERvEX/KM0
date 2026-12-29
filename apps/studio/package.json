@@ -1,6 +1,6 @@
 {
   "name": "@km0/studio",
-  "version": "2.0.0-preview.20",
+  "version": "2.0.0-preview.21",
   "private": true,
   "type": "module",
   "scripts": {

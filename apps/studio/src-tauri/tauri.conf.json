@@ -1,6 +1,6 @@
 {
   "productName": "KM0 Studio",
-  "version": "2.0.0-preview.20",
+  "version": "2.0.0-preview.21",
   "identifier": "dev.km0.studio",
   "plugins": { "updater": { "pubkey": "", "requireSignedVersion": true } },
   "build": { "frontendDist": "../dist" },

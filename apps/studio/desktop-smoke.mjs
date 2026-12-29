@@ -34,6 +34,24 @@ try {
       async invoke(cmd, args) {
         window.calls.push(cmd);
         switch (cmd) {
+          case "read_history": {
+            let rows = JSON.parse(localStorage.getItem("mock-db") ?? "null");
+            if (!rows && args.legacy) {
+              rows = args.legacy.map((entry, i) => ({ ...entry, revision: args.legacy.length - i }));
+              localStorage.setItem("mock-db", JSON.stringify(rows));
+            }
+            return rows?.filter((r) => r.revision > args.since) ?? null;
+          }
+          case "write_history": {
+            const rows = JSON.parse(localStorage.getItem("mock-db"));
+            if ((rows.find((r) => r.id === args.id)?.revision ?? 0) !== args.expected) return null;
+            const revision = (rows[0]?.revision ?? 0) + 1;
+            localStorage.setItem(
+              "mock-db",
+              JSON.stringify([{ id: args.id, body: args.body, revision }, ...rows.filter((r) => r.id !== args.id)]),
+            );
+            return revision;
+          }
           case "harness_version":
             return "1.2.3";
           case "settings":
@@ -151,16 +169,45 @@ try {
   await click("确认移除");
   await click("归档 0");
   await page.getByText("暂无归档").waitFor();
-  assert.equal(await page.evaluate(() => localStorage.getItem("km0:native:1:/repo")), "[]");
-  const other = JSON.stringify([{ id: "456", turns: [{ id: "456", text: "other", answer: "third", steps: [] }] }]);
-  await page.evaluate((v) => localStorage.setItem("km0:native:1:/repo", v), other);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mock-db"))[0].body), null);
+  const legacy = {
+    id: "456",
+    turns: Array.from({ length: 55 }, (_, i) => ({ id: String(i), text: `line ${i}`, answer: `done ${i}`, steps: [] })),
+  };
+  await page.evaluate((v) => {
+    localStorage.removeItem("mock-db");
+    localStorage.setItem("km0:native:1:/repo", JSON.stringify([v]));
+  }, legacy);
+  await page.reload();
+  await page.getByText("done 54", { exact: true }).waitFor();
+  assert.equal(await page.locator("article section").count(), 40);
+  await click("查看更早记录（剩余 15 条）");
+  await page.getByText("done 0", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("km0:native:1:/repo")), null);
+  const other = { id: "other", turns: [{ id: "other", text: "another", answer: "third", steps: [] }] };
+  const insert = async (t, revision) =>
+    page.evaluate(
+      ({ t, revision }) => {
+        const rows = JSON.parse(localStorage.getItem("mock-db"));
+        localStorage.setItem(
+          "mock-db",
+          JSON.stringify([{ id: t.id, body: JSON.stringify(t), revision }, ...rows.filter((r) => r.id !== t.id)]),
+        );
+        window.dispatchEvent(new Event("focus"));
+      },
+      { t, revision },
+    );
+  await insert(other, 2);
+  await page.getByRole("button", { name: "another", exact: true }).waitFor();
   await page.getByLabel("消息", { exact: true }).fill("local draft");
+  await insert({ ...legacy, archived: true }, 3);
   await page.getByLabel("消息", { exact: true }).press("Enter");
   await page
     .getByRole("alert")
     .filter({ hasText: /其他窗口/ })
     .waitFor();
-  assert.equal(await page.evaluate(() => localStorage.getItem("km0:native:1:/repo")), other);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mock-db"))[0].revision), 3);
+  await page.evaluate(() => localStorage.removeItem("mock-db"));
   await page.evaluate(() => localStorage.setItem("km0:native:1:/repo", "broken"));
   await page.reload();
   await page
