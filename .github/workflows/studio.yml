@@ -45,6 +45,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./apps/studio/packaging/startup.ps1
+      - name: Exercise Windows WebView2 restart and mixed file review
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        run: |
+          python -m pip install playwright==1.51.0
+          python -X utf8 apps/studio/packaging/webview2.py
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
