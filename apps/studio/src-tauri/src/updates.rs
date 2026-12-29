@@ -87,6 +87,7 @@ pub async fn check_update(
     let raw = fetch(url.clone(), 128 * 1024).await?;
     let updater = app
         .updater_builder()
+        .restart_after_install(false)
         .pubkey(key)
         .endpoints(vec![url.clone()])
         .and_then(|b| b.build())

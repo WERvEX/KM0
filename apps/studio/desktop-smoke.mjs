@@ -101,6 +101,10 @@ try {
   await page.locator(".studio-updates summary").click();
   await click("检查更新");
   await click("下载更新");
+  const message = page.getByLabel("消息", { exact: true });
+  await message.fill("unfinished");
+  assert(await page.getByRole("button", { name: "安装更新", exact: true }).isDisabled());
+  await message.fill("");
   await click("安装更新");
   await click("取消");
   assert(!(await page.evaluate(() => window.calls)).includes("install_update"));

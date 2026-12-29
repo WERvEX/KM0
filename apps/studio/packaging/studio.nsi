@@ -1,5 +1,9 @@
 Unicode true
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
+!ifndef STUDIO_VERSION
+  !error "Pass STUDIO_VERSION from packaging/version.py"
+!endif
 Name "KM0 Studio"
 OutFile "KM0-Studio-Setup.exe"
 RequestExecutionLevel user
@@ -14,7 +18,24 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro MUI_LANGUAGE "English"
 
+; Check every executable before replacing any of them. Do not kill other windows.
+!macro CheckWritable FILE
+  ${If} ${FileExists} "$INSTDIR\${FILE}"
+    ClearErrors
+    FileOpen $0 "$INSTDIR\${FILE}" a
+    ${If} ${Errors}
+      MessageBox MB_OK|MB_ICONSTOP "Close KM0 Studio and KM0 before installing." /SD IDOK
+      SetErrorLevel 2
+      Abort
+    ${EndIf}
+    FileClose $0
+  ${EndIf}
+!macroend
+
 Section
+  !insertmacro CheckWritable "km0-studio.exe"
+  !insertmacro CheckWritable "km0.exe"
+  !insertmacro CheckWritable "WebView2Loader.dll"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   File "km0-studio.exe"
@@ -29,6 +50,7 @@ Section
   !endif
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\KM0 Studio.lnk" "$INSTDIR\km0-studio.exe" "--choose"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "${STUDIO_VERSION}"
   WriteRegStr HKCU "${KEY}" "DisplayName" "KM0 Studio"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\km0-studio.exe"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

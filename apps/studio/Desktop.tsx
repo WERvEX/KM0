@@ -197,12 +197,14 @@ function Workspace({
   save: (s: Settings) => void;
   store: HistoryStore;
 }) {
+  const [writing, markWriting] = useState(false);
   const [threads, render] = useState(store.list);
   const [storageWarning, storageError] = useState(store.warning);
   const set = (transform: (list: Thread[]) => Thread[]) => store.edit(transform);
   useLayoutEffect(() => {
     store.changed = () => {
       render(store.list);
+      markWriting(!!store.writing);
       storageError(store.warning);
     };
     return () => {
@@ -793,7 +795,22 @@ function Workspace({
             </button>
           ))}
         </nav>
-        <Updates />
+        <Updates
+          blocked={
+            !!(
+              writing ||
+              draft ||
+              path !== null ||
+              drafts.current.size ||
+              storageWarning ||
+              preview ||
+              running ||
+              deciding ||
+              searching ||
+              loading
+            )
+          }
+        />
         <div className="bottom">
           <ShieldCheck />{" "}
           {settings.runner || settings.memory

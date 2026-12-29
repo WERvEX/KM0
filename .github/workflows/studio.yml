@@ -61,13 +61,17 @@ jobs:
             (cd studio && 7z a ../studio-Windows-x64.zip .)
             python apps/studio/packaging/bundle.py studio/km0-studio.exe nsis
             cp apps/studio/packaging/studio.nsi studio/
-            (cd studio && "/c/Program Files (x86)/NSIS/makensis.exe" studio.nsi)
+            version=$(python apps/studio/packaging/version.py)
+            (cd studio && MSYS2_ARG_CONV_EXCL="*" "/c/Program Files (x86)/NSIS/makensis.exe" "/DSTUDIO_VERSION=$version" studio.nsi)
             mv studio/KM0-Studio-Setup.exe studio-Windows-x64.exe
           else
             tar czf studio-Linux-x64.tar.gz studio
             sh apps/studio/packaging/debian.sh studio studio-Linux-x64.deb
           fi
-      - name: Verify portable ZIP and per-user NSIS installation
+      - name: Verify isolated Debian package upgrade and removal
+        if: runner.os == 'Linux'
+        run: sh apps/studio/packaging/debian-smoke.sh studio-Linux-x64.deb
+      - name: Verify portable ZIP and per-user NSIS installation and upgrade
         env:
           KM0_RUNNER_ENVIRONMENT: ${{ runner.environment }}
         if: runner.os == 'Windows'

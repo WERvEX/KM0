@@ -30,6 +30,7 @@ export class HistoryStore {
   warning = "";
   private revisions = new Map<string, number>();
   private cursor = 0;
+  writing = 0;
   private pending = Promise.resolve();
   private generation = 0;
   private reading = false;
@@ -94,6 +95,7 @@ export class HistoryStore {
 
   private persist(id: string, next: Thread | null, commit = false) {
     this.generation++;
+    this.writing++;
     let saved = false;
     const operation = this.pending.then(async () => {
       if (this.unavailable || this.blocked.has(id)) return;
@@ -117,7 +119,10 @@ export class HistoryStore {
       }
       if (commit || !saved) this.changed();
     });
-    this.pending = operation;
+    this.pending = operation.finally(() => {
+      this.writing--;
+      if (!this.writing) this.changed();
+    });
     return operation.then(() => saved);
   }
 

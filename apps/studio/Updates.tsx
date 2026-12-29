@@ -5,14 +5,22 @@ const preference = "km0.studio.autoUpdateCheck";
 type Info = [version: string, source: string | null, reason: string | null];
 type Release = [version: string, notes: string];
 
-export function Updates() {
+function automatic() {
+  try {
+    return localStorage.getItem(preference) === "yes";
+  } catch {
+    return false;
+  }
+}
+
+export function Updates({ blocked }: { blocked: boolean }) {
   const [info, show] = useState<Info>();
   const [release, offer] = useState<Release>();
   const [busy, lock] = useState(false);
   const [status, report] = useState("");
   const [ready, stage] = useState(false);
   const [confirm, ask] = useState(false);
-  const [auto, toggle] = useState(() => localStorage.getItem(preference) === "yes");
+  const [auto, toggle] = useState(automatic);
   const checked = useRef(false);
   const check = useCallback(async () => {
     checked.current = true;
@@ -38,9 +46,9 @@ export function Updates() {
       .then((result) => {
         if (closed) return;
         show(result);
-        if (result[1] && localStorage.getItem(preference) === "yes")
+        if (result[1] && automatic())
           timer = window.setTimeout(() => {
-            if (!checked.current && localStorage.getItem(preference) === "yes") void check();
+            if (!checked.current && automatic()) void check();
           }, 8000);
       })
       .catch(() => report("无法读取版本信息"));
@@ -87,8 +95,12 @@ export function Updates() {
               type="checkbox"
               checked={auto}
               onChange={(e) => {
-                localStorage.setItem(preference, e.target.checked ? "yes" : "no");
-                toggle(e.target.checked);
+                try {
+                  localStorage.setItem(preference, e.target.checked ? "yes" : "no");
+                  toggle(e.target.checked);
+                } catch {
+                  report("无法保存启动检查偏好");
+                }
               }}
             />
             启动后检查更新
@@ -99,8 +111,12 @@ export function Updates() {
           {release && (
             <>
               <p>{release[1]}</p>
-              {confirm && <p>安装可能关闭应用，请先保存所有窗口的草稿和恢复点。重启后无法撤销上次写入。</p>}
-              <button type="button" disabled={busy} onClick={proceed}>
+              {ready && blocked ? (
+                <p>请先处理本窗口的草稿、任务、待审修改或保存问题。</p>
+              ) : (
+                confirm && <p>请关闭其他 Studio 窗口。安装后需手动重新打开，重启后无法撤销上次写入。</p>
+              )}
+              <button type="button" disabled={busy || (ready && blocked)} onClick={proceed}>
                 {confirm ? "确认安装" : ready ? "安装更新" : "下载更新"}
               </button>
               {confirm && (
