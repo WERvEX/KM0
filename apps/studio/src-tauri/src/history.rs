@@ -55,10 +55,11 @@ fn read(
     since: i64,
     legacy: Option<Vec<Entry>>,
 ) -> rusqlite::Result<Option<Vec<Row>>> {
-    let importing = legacy.is_some();
+    let mut importing = false;
     if let Some(entries) = legacy {
         let tx = db.transaction_with_behavior(Immediate)?;
         if tx.execute("INSERT OR IGNORE INTO projects VALUES (?)", [project])? == 1 {
+            importing = true;
             for (i, e) in entries.into_iter().rev().enumerate() {
                 tx.execute(
                     "INSERT INTO history VALUES (?,?,?,?)",
@@ -176,6 +177,65 @@ pub async fn write_history(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn concurrent_windows_allocate_unique_revisions_and_only_one_wins_each_race() {
+        let path =
+            std::env::temp_dir().join(format!("studio-contention-{}.db", std::process::id()));
+        let mut db = connect(&path).unwrap();
+        read(&mut db, b"p", 0, Some(vec![])).unwrap();
+        let gate = std::sync::Barrier::new(4);
+        let wins = std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for index in 0..4 {
+                let gate = &gate;
+                let path = &path;
+                handles.push(scope.spawn(move || {
+                    let mut window = connect(path).unwrap();
+                    gate.wait();
+                    let mut wins = 0;
+                    for round in 0..30 {
+                        let mut insert = |id: &str| {
+                            let content = serde_json::json!({
+                                "id": id,
+                                "turns": [{
+                                    "text": format!("round {round}"),
+                                    "id": index.to_string(),
+                                    "steps": []
+                                }]
+                            });
+                            write(&mut window, b"p", id, 0, Some(content.to_string()), 0)
+                                .unwrap()
+                                .is_some()
+                        };
+                        assert!(insert(&format!("window-{index}-{round}")));
+                        if insert(&format!("race-{round}")) {
+                            wins += 1;
+                        }
+                        if round % 5 == 0 {
+                            pages::directory(&mut window, b"p", 0).unwrap();
+                        }
+                    }
+                    wins
+                }));
+            }
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap())
+                .sum::<usize>()
+        });
+        assert_eq!(wins, 30);
+        let rows = pages::directory(&mut db, b"p", 0).unwrap();
+        assert_eq!(rows.len(), 150);
+        assert!(
+            rows.iter()
+                .enumerate()
+                .all(|(i, row)| row.revision == 150 - i as i64)
+        );
+        assert!(pages::directory(&mut db, b"q", 0).unwrap().is_empty());
+        drop(db);
+        fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn migration_and_two_windows() {
         let path = std::env::temp_dir().join(format!("studio-history-{}.db", std::process::id()));

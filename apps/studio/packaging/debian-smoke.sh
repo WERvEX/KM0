@@ -40,6 +40,9 @@ cmp apps/studio/optional/runner/studio.py "$root/usr/share/km0-studio/runner/stu
 test -s "$root/usr/share/applications/dev.km0.studio.desktop"
 "$root/usr/bin/km0" status >/dev/null
 test "$(cat "$data")" = keep
+if test "${KM0_PACKAGE_ROUNDS:-0}" != 0; then
+  xvfb-run -a dbus-run-session -- /usr/bin/python3 apps/studio/packaging/native-smoke.py "$root/usr/bin/km0-studio" "$KM0_PACKAGE_ROUNDS"
+fi
 isolated_dpkg --purge km0-studio
 test ! -e "$root/usr/bin/km0-studio"
 test ! -e "$root/usr/share/km0-studio/runner/studio.py"

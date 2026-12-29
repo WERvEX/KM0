@@ -871,6 +871,8 @@ function Workspace({
                 <button type="button" key={c.id} className={chat === c ? "chosen" : ""} onClick={() => navigate(c.id)}>
                   <MessageSquare />
                   <span>{c.title ?? c.turns[0]?.text}</span>
+                  {store.needsSave(c.id) && <small className="failure">未保存</small>}
+                  {store.conflicts(c.id) && <small className="failure">冲突</small>}
                   {(hidden(c)?.some((t) => t.parked) || c.turns.some((t) => t.parked)) && (
                     <Folder aria-label="已暂存" />
                   )}
@@ -950,6 +952,15 @@ function Workspace({
         {storageWarning && (
           <div role="alert" className="native-notice">
             {storageWarning}
+            {chat && store.needsSave(chat.id) && (
+              <button
+                type="button"
+                disabled={writing || !!running || deciding}
+                onClick={() => void store.retrySave(chat)}
+              >
+                重试保存对话
+              </button>
+            )}
             {chat && store.conflicts(chat.id) && (
               <>
                 <button

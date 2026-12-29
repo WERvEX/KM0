@@ -74,6 +74,7 @@ try {
             return { total: hits.length, hits: hits.slice(0, args.limit) };
           }
           case "write_history": {
+            if (window.diskFull) throw Error("out of space");
             const rows = JSON.parse(localStorage.getItem("mock-db"));
             if ((rows.find((r) => r.id === args.id)?.revision ?? 0) !== args.expected) return null;
             const revision = (rows[0]?.revision ?? 0) + 1;
@@ -373,6 +374,28 @@ try {
   assert.equal(recovered[0].turns.at(-1).text, "local draft");
   assert.notEqual(recovered[0].turns[0].id, legacy.turns[0].id);
   assert.deepEqual(recovered[1], { ...legacy, archived: true });
+  await click("新建对话");
+  await page.evaluate(() => {
+    window.diskFull = true;
+  });
+  await message.fill("unsaved probe");
+  await message.press("Enter");
+  await page
+    .getByText(/本次请求未发送/)
+    .first()
+    .waitFor();
+  const retrySave = page.getByRole("button", { name: "重试保存对话" });
+  await retrySave.waitFor();
+  await page.evaluate(() => {
+    window.diskFull = false;
+  });
+  await retrySave.click();
+  await retrySave.waitFor({ state: "detached" });
+  assert.equal(
+    await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem("mock-db"))[0].body).turns[0].text),
+    "unsaved probe",
+  );
+  assert.equal(await page.evaluate(() => window.calls.filter((c) => c === "chat").length), beforeConflict);
   await page.evaluate(() => localStorage.removeItem("mock-db"));
   await page.evaluate(() => localStorage.setItem("km0:native:1:/repo", "broken"));
   await page.reload();

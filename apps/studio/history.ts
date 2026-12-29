@@ -3,6 +3,9 @@ import type { Thread } from "./Desktop";
 
 export const freshId = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
 const conflict = "其他窗口已更改对话，冲突对话已暂停保存。请在该对话保留本窗口副本。";
+const syncError = "无法同步对话，请检查本地存储。";
+const pageError = "无法读取更早记录，可能已在其他窗口更改。请同步后重试。";
+const saveError = "操作未保存，请检查存储空间后重试。";
 type Row = { id: string; revision: number; body: string | null };
 function decode(t: Thread, id: string) {
   if (
@@ -29,7 +32,16 @@ function decode(t: Thread, id: string) {
 }
 export class HistoryStore {
   list: Thread[] = [];
-  warning = "";
+  private issue = "";
+  get warning() {
+    return [
+      this.issue,
+      this.unsaved.size ? "无法保存对话，请检查本地存储空间。" : "",
+      this.blocked.size ? conflict : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
   private revisions = new Map<string, number>();
   private cursor = 0;
   writing = 0;
@@ -65,7 +77,7 @@ export class HistoryStore {
       } else store.merge(rows);
     } catch {
       store.unavailable = true;
-      store.warning = "无法读取原对话。本窗口暂停保存，避免覆盖已有记录。";
+      store.issue = "无法读取原对话。本窗口暂停保存，避免覆盖已有记录。";
     }
     return store;
   }
@@ -89,9 +101,15 @@ export class HistoryStore {
     try {
       await this.pending;
       const rows = await invoke<Row[]>("read_history", { since: this.cursor, legacy: null });
-      if (token === this.generation) this.merge(rows);
+      if (token === this.generation) {
+        this.merge(rows);
+        if (this.issue === syncError) {
+          this.issue = "";
+          this.changed();
+        }
+      }
     } catch {
-      this.warning = "无法同步对话，请检查本地存储。";
+      this.issue = syncError;
       this.changed();
     } finally {
       this.reading = false;
@@ -120,10 +138,11 @@ export class HistoryStore {
       const loaded = decode({ ...chat, offset: slice.end, turns }, chat.id);
       loaded.turns.push(...chat.turns);
       this.list = this.list.map((t) => (t === chat ? loaded : t));
+      if (this.issue === pageError) this.issue = "";
       this.changed();
       return true;
     } catch {
-      this.warning = "无法读取更早记录，可能已在其他窗口更改。请同步后重试。";
+      this.issue = pageError;
       this.changed();
       return false;
     }
@@ -157,17 +176,18 @@ export class HistoryStore {
         });
         if (revision === null) {
           this.blocked.add(id);
-          this.warning = conflict;
+          this.unsaved.delete(id);
         } else {
           this.unsaved.delete(id);
           this.revisions.set(id, revision);
+          if (this.issue === saveError) this.issue = "";
           saved = true;
           if (commit)
             this.list = next ? this.list.map((t) => (t.id === id ? next : t)) : this.list.filter((t) => t.id !== id);
         }
       } catch {
-        if (!commit) this.unsaved.add(id);
-        this.warning = "无法保存对话，请检查本地存储空间。";
+        if (!commit && this.list.some((c) => c.id === id)) this.unsaved.add(id);
+        else this.issue = saveError;
       }
       if (commit || !saved) this.changed();
     });
@@ -176,6 +196,16 @@ export class HistoryStore {
       if (!this.writing) this.changed();
     });
     return operation.then(() => saved);
+  }
+
+  needsSave(id: string) {
+    return this.unsaved.has(id);
+  }
+  async retrySave(chat: Thread) {
+    if (this.writing || !this.needsSave(chat.id) || !this.list.includes(chat)) return;
+    const result = this.persist(chat.id, chat);
+    this.changed();
+    await result;
   }
 
   conflicts(id: string) {
@@ -213,7 +243,6 @@ export class HistoryStore {
       // Re-read the authoritative version (including deletion) on next sync.
       this.cursor = 0;
       this.list = this.list.filter((t) => t !== chat);
-      if (!this.blocked.size && this.warning === conflict) this.warning = "";
     }
     this.changed();
     return copy.id;

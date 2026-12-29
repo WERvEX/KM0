@@ -78,7 +78,7 @@ jobs:
         run: python3 apps/studio/packaging/verify-update.py studio-Linux-x64.deb
       - name: Verify isolated Debian package upgrade and removal
         if: runner.os == 'Linux'
-        run: sh apps/studio/packaging/debian-smoke.sh studio-Linux-x64.deb
+        run: KM0_PACKAGE_ROUNDS=10 sh apps/studio/packaging/debian-smoke.sh studio-Linux-x64.deb
       - name: Verify portable ZIP and per-user NSIS installation and upgrade
         env:
           KM0_RUNNER_ENVIRONMENT: ${{ runner.environment }}

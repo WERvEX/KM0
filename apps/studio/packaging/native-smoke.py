@@ -9,7 +9,7 @@ import tempfile
 import time
 
 
-def wait_for(db, project, process=None, message=False):
+def wait_for(db, project, process=None, expected=0):
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         if process and process.poll() is not None:
@@ -22,17 +22,24 @@ def wait_for(db, project, process=None, message=False):
                         # Windows canonical paths can include the extended path prefix.
                         if not key.endswith(str(project.resolve()).encode()):
                             continue
-                        if not message:
+                        if not expected:
                             if process and not conn.execute("SELECT 1 FROM summaries WHERE project=? AND id='seed'", (key,)).fetchone():
                                 continue
                             return
                         for (body,) in conn.execute("SELECT body FROM history WHERE project=? AND body IS NOT NULL", (key,)):
                             turns = json.loads(body)["turns"]
-                            turn = turns[-1]
-                            if turn["text"] == "/status" and "visible.txt" in turn.get("answer", ""):
-                                if len(turns) != 122 or turns[0]["answer"] != "oldest":
-                                    raise RuntimeError("Paged save lost existing turns")
-                                return
+                            if len(turns) < 121 + expected:
+                                continue
+                            if len(turns) != 121 + expected or turns[0]["answer"] != "oldest":
+                                raise RuntimeError("Paged save lost or duplicated turns")
+                            if "visible.txt" not in turns[-1].get("answer", ""):
+                                continue
+                            if len({t["id"] for t in turns}) != len(turns) or any(
+                                t["text"] != "/status" or "visible.txt" not in t.get("answer", "")
+                                for t in turns[121:]
+                            ):
+                                raise RuntimeError("Unexpected Git conversation state")
+                            return
                 finally:
                     conn.close()
             except sqlite3.OperationalError:
@@ -55,7 +62,29 @@ def request_close(window):
         server.close()
 
 
-def linux(binary):
+def sample(pid, count):
+    # Diagnostics only. Include WebKit children, without claiming a leak threshold.
+    snapshot = subprocess.check_output(["ps", "-eo", "pid=,ppid=,rss="], text=True)
+    children = {}
+    usage = {}
+    for line in snapshot.splitlines():
+        child, parent, rss = map(int, line.split())
+        children.setdefault(parent, []).append(child)
+        usage[child] = rss
+    seen = set()
+    pending = [pid]
+    while pending:
+        current = pending.pop()
+        if current not in seen:
+            seen.add(current)
+            pending.extend(children.get(current, []))
+    total = sum(usage.get(p, 0) for p in seen)
+    print(f"{count} replies, {len(seen)} processes, summed RSS {total} KiB", flush=True)
+
+
+def linux(binary, rounds):
+    if not 1 <= rounds <= 10000:
+        raise ValueError("Expected 1–10000 rounds")
     if not os.environ.get("DISPLAY") or "xvfb-run" not in os.environ.get("XAUTHORITY", ""):
         raise RuntimeError("Run inside a dedicated xvfb-run session")
     with tempfile.TemporaryDirectory() as folder:
@@ -99,11 +128,23 @@ def linux(binary):
             subprocess.run(["xdotool", "key", "Escape"], check=True)
             time.sleep(0.35)
             subprocess.run(["xdotool", "key", "Return"], check=True)
-            wait_for(db, project, process, message=True)
+            wait_for(db, project, process, expected=1)
+            sample(process.pid, 1)
+            for count in range(2, rounds + 1):
+                time.sleep(0.22)
+                subprocess.run(["xdotool", "windowfocus", window, "mousemove", "--window", window, "600", "660", "click", "1"], check=True)
+                subprocess.run(["xdotool", "type", "--delay", "30", "/status"], check=True)
+                subprocess.run(["xdotool", "key", "Return"], check=True)
+                wait_for(db, project, process, expected=count)
+                if count % 25 == 0 or count == rounds:
+                    sample(process.pid, count)
             time.sleep(0.4)
             request_close(window)
             if process.wait(timeout=12) != 0:
                 raise RuntimeError("Studio did not exit normally")
+            with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as check:
+                if check.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+                    raise RuntimeError("SQLite integrity check failed")
             print("Verified native Linux WebView, draft protection, Git reply, paged append and normal exit")
         finally:
             process.terminate()
@@ -119,4 +160,4 @@ if __name__ == "__main__":
         wait_for(Path(os.environ["LOCALAPPDATA"]) / "dev.km0.studio/history.sqlite3", Path(sys.argv[1]))
         print("Verified native Windows WebView project initialization")
     elif sys.platform == "linux":
-        linux(sys.argv[1])
+        linux(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 1)

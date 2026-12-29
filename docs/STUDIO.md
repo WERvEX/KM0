@@ -2,7 +2,7 @@
 
 目标是让 KM0 单独完成对话、任务规划、本机智能体调度、变更检查和验收。安装和启动都不应探测、下载或拉起 Runner 与 TerraceMem。两个扩展应在用户分别启用后才建立连接，禁用任意一个都保留已有项目和会话。
 
-## Windows 与 Linux x64（Preview 32）
+## Windows 与 Linux x64（Preview 33）
 
 使用便携包时请完整解压。两个平台都支持把项目目录作为启动参数传入，优先于环境变量 KM0_PROJECT_DIR，未指定时使用当前工作目录。请打开可信的 Git 项目。Runner 与 TerraceMem 可分别启用，默认不连接。两个包均为未签名开发构建。
 
@@ -46,7 +46,7 @@ Linux CI 对本次打包的 deb 用一次性 minisign 密钥签名，随后删�
 
 首次启动时按项目导入旧版记录，事务提交并核对一致后才删除旧副本。请先退出旧版。旧版无法读取新数据库。启动时先读取对话标题和状态，再按需读取当前对话最近 40 轮，可向前分段展开。首次索引旧库或索引失效时逐个读取对话。搜索和自动分派仍会检查未展开记录，保存时按版本合并原有记录。单个超长对话的首次索引、深处跳转和写入仍可能占用较多内存。
 
-空闲窗口重新获得焦点或每隔约三秒同步其他窗口的改动。编辑草稿、运行任务或有待处理操作时可能延后。不同对话可分别保存。同一对话并发写入时以先提交的版本为准，冲突窗口会提示并暂停保存该对话。如果在发送前检测到冲突，本次请求不会交给智能体。处理当前草稿与待办后，可点「保留本窗口副本」。本窗口已加载的文字会写入新对话，未展开的早期记录不会复制，原对话以磁盘版本为准。副本不会续接原生会话或重复计算评分，也不能继续原来的文件操作。请避免多个窗口同时操作同一原生智能体会话或项目文件。
+空闲窗口重新获得焦点或每隔约三秒同步其他窗口的改动。编辑草稿、运行任务或有待处理操作时可能延后。不同对话可分别保存。保存失败时侧栏会标出「未保存」，可在当前对话点击「重试保存对话」。这只会保存本地记录，不会重新向智能体发送请求。同一对话并发写入时以先提交的版本为准，冲突窗口会提示并暂停保存该对话。如果在发送前检测到冲突，本次请求不会交给智能体。处理当前草稿与待办后，可点「保留本窗口副本」。本窗口已加载的文字会写入新对话，未展开的早期记录不会复制，原对话以磁盘版本为准。副本不会续接原生会话或重复计算评分，也不能继续原来的文件操作。请避免多个窗口同时操作同一原生智能体会话或项目文件。
 
 ### 跨重启暂存提案
 
@@ -96,7 +96,7 @@ Linux CI 对本次打包的 deb 用一次性 minisign 密钥签名，随后删�
 
 启动前确保已登录的 codex.exe 或 claude.exe 在 PATH 里。也支持常规 npm 全局目录中的 .cmd 与对应的 JS 入口，需有 node.exe。KM0 直接调用入口脚本，不解析自定义批处理文件。Runner 和 Python 测试优先使用 py -3，随后查找 python.exe 与 python3.exe。使用可选 Runner 时先将 `$env:KM0_RUNNER_PYTHON` 设为已安装 km0-runner 的虚拟环境中 `Scripts\python.exe` 的绝对路径，再执行 `$env:KM0_RUNNER = (Resolve-Path .\optional\runner\studio.py).Path`。项目内文件名支持正斜杠及反斜杠。配置 JSON 里的 Windows 路径建议用正斜杠。
 
-[Studio desktop 原生工作流（Preview 28，cf1f36a）](https://github.com/WERvEX/KM0/actions/runs/52454845555) 已在 Windows 和 Ubuntu 通过。Windows MSVC 运行 Rust 测试，构建 Studio，启动临时 Git 项目，检查窗口标题、响应状态和正常退出，实际运行便携 ZIP 并验证每用户 NSIS 安装、启动、升级和卸载。此检查不验证 WebView 内完整交互或真实账户。Linux 上的 Windows GNU 交叉编译和旧 Electron CI 单独记录。
+[Studio desktop 原生工作流（Preview 30，6537e4f）](https://github.com/WERvEX/KM0/actions/runs/52496808453) 已在 Windows 和 Ubuntu 通过。Windows MSVC 运行 Rust 测试，构建 Studio，启动临时 Git 项目，检查窗口标题、响应状态和正常退出，实际运行便携 ZIP 并验证每用户 NSIS 安装、启动、升级和卸载。此检查不验证 WebView 内完整交互或真实账户。Linux 上的 Windows GNU 交叉编译和旧 Electron CI 单独记录。
 
 ### Linux x64
 
@@ -268,6 +268,8 @@ Linux 还可在安装 xvfb、xauth、xdotool、python3-xlib 与 dbus 后运行�
 xvfb-run -a dbus-run-session -- /usr/bin/python3 apps/studio/packaging/native-smoke.py apps/studio/src-tauri/target/debug/km0-studio
 ```
 
+原生检查命令末尾可追加轮数（1–10000），连续发送本地 /status 并验证每次回复、历史长度、唯一编号和关闭后的 SQLite 完整性。内存采样为进程树 RSS 之和，含共享内存的重复统计。Debian 安装回归设置 KM0_PACKAGE_ROUNDS=10 后会在隔离升级与卸载之间直接启动安装后的 Studio。
+
 已用 Playwright 安装 Chromium 时可以省略 KM0_CHROMIUM。desktop-smoke.mjs 使用生产 React 入口和模拟 IPC，核对评分、分组失败恢复、更新确认、归档移除和并发记录保护。
 
 ## 预览分支检查
@@ -301,7 +303,7 @@ uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" ../KM0-runner
 
 ## 进度估算
 
-Preview 32 的整体重构进度约 95%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
+Preview 33 的整体重构进度约 95%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
 
 | 模块 | 已完成分值 / 权重 | 主要剩余工作 |
 | --- | --- | --- |
