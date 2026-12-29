@@ -2,7 +2,7 @@
 
 目标是让 KM0 单独完成对话、任务规划、本机智能体调度、变更检查和验收。安装和启动都不应探测、下载或拉起 Runner 与 TerraceMem。两个扩展应在用户分别启用后才建立连接，禁用任意一个都保留已有项目和会话。
 
-## Windows 与 Linux x64（Preview 28）
+## Windows 与 Linux x64（Preview 29）
 
 使用便携包时请完整解压。两个平台都支持把项目目录作为启动参数传入，优先于环境变量 KM0_PROJECT_DIR，未指定时使用当前工作目录。请打开可信的 Git 项目。Runner 与 TerraceMem 可分别启用，默认不连接。两个包均为未签名开发构建。
 
@@ -96,7 +96,7 @@ Linux CI 对本次打包的 deb 用一次性 minisign 密钥签名，随后删�
 
 启动前确保已登录的 codex.exe 或 claude.exe 在 PATH 里。也支持常规 npm 全局目录中的 .cmd 与对应的 JS 入口，需有 node.exe。KM0 直接调用入口脚本，不解析自定义批处理文件。Runner 和 Python 测试优先使用 py -3，随后查找 python.exe 与 python3.exe。使用可选 Runner 时先执行 `$env:KM0_RUNNER = (Resolve-Path .\optional\runner\studio.py).Path`。项目内文件名支持正斜杠及反斜杠。配置 JSON 里的 Windows 路径建议用正斜杠。
 
-[Studio desktop 原生工作流（Preview 24，15c2733）](https://github.com/WERvEX/KM0/actions/runs/52453146577) 已在 Windows 和 Ubuntu 通过。Windows MSVC 运行 Rust 测试，构建 Studio，启动临时 Git 项目，检查窗口标题、响应状态和正常退出，实际运行便携 ZIP 并验证每用户 NSIS 安装、启动和卸载。此检查不验证 WebView 内完整交互或真实账户。Linux 上的 Windows GNU 交叉编译和旧 Electron CI 单独记录。
+[Studio desktop 原生工作流（Preview 28，cf1f36a）](https://github.com/WERvEX/KM0/actions/runs/52454845555) 已在 Windows 和 Ubuntu 通过。Windows MSVC 运行 Rust 测试，构建 Studio，启动临时 Git 项目，检查窗口标题、响应状态和正常退出，实际运行便携 ZIP 并验证每用户 NSIS 安装、启动、升级和卸载。此检查不验证 WebView 内完整交互或真实账户。Linux 上的 Windows GNU 交叉编译和旧 Electron CI 单独记录。
 
 ### Linux x64
 
@@ -138,9 +138,9 @@ Preview 11 可在自动问答里展开「分派依据」，查看当时已启用
 
 ### 续接 Codex 和 Claude Code 原生会话
 
-在输入框下方选择「指定 · Codex」并发送消息。此路径使用本机 Codex App Server 的标准输入输出协议，逐段显示回复。仅成功完成的最终消息进入回答记录。点击「停止」时会尝试中断已启动的模型轮次。工作目录、模型或只读策略不符时，KM0 会在发出问题前中止。
+在输入框下方选择「指定 · Codex」并发送消息。此路径使用本机 Codex App Server 的标准输入输出协议，逐段显示回复。仅成功完成的最终消息进入回答记录。点击「停止」时会尝试中断已启动的模型轮次。工作目录、模型或只读策略不符时，KM0 会在发出问题前中止。若服务端仍请求命令、文件或额外权限，客户端会明确拒绝，其他未支持的交互和凭据请求返回协议错误。
 
-「指定 · Claude Code」使用 `claude -p --tools "" --output-format json --model …`，续接时使用 `--resume`。仅显示最终回复。会话内容会按 Claude Code 自身的策略保留。旧版 Studio 的一次性 Claude 问答没有原生会话编号，升级后第一次指定 Claude 会创建新会话。
+「指定 · Claude Code」使用 `claude -p --tools "" --output-format json --model …`，续接时使用 `--resume`。支持增量消息的 CLI 会自动使用 stream-json，逐段显示当前会话的顶层回复。只保存成功的最终结果。旧版保留 JSON 模式，发送后遇到协议错误不会自动重试。会话内容会按 Claude Code 自身的策略保留。旧版 Studio 的一次性 Claude 问答没有原生会话编号，升级后第一次指定 Claude 会创建新会话。
 
 KM0 在系统本地应用数据目录的 sessions 子目录保存会话映射。重启后回到原对话，使用相同项目、配置 ID 和模型即可续接。两种 CLI 分开保存映射。同一对话的同一种 CLI 在调用期间持有文件锁，其他窗口不能同时续接。退出或崩溃后操作系统释放锁。历史由各自 CLI 管理，不另行拼接其他配置的对话。新建对话可从空上下文开始。如果原生线程已删除或版本不兼容，请新建对话。自动调度、修改提案和复核保持单次 CLI 调用方式，不续接这个线程。
 
@@ -285,7 +285,7 @@ cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml workflow::s
 
 ## 进度估算
 
-Preview 28 的整体重构进度约 95%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
+Preview 29 的整体重构进度约 95%。按以下里程碑的可用程度估算，包含可选扩展的接入工作。分数不代表测试覆盖率或已消耗工时。
 
 | 模块 | 已完成分值 / 权重 | 主要剩余工作 |
 | --- | --- | --- |

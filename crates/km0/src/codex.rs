@@ -32,6 +32,23 @@ impl Drop for Server {
     }
 }
 
+// Refuse even if a server unexpectedly requests approval in read-only mode.
+// Never forward command arguments, tool input or credential prompts.
+fn refusal(request: &Value) -> Value {
+    let id = &request["id"];
+    let result = match request["method"].as_str().unwrap_or_default() {
+        "item/commandExecution/requestApproval" | "item/fileChange/requestApproval" => {
+            json!({"decision":"decline"})
+        }
+        "item/permissions/requestApproval" => json!({"permissions":{},"scope":"turn"}),
+        "execCommandApproval" | "applyPatchApproval" => json!({"decision":"denied"}),
+        _ => {
+            return json!({"id":id,"error":{"code":-32601,"message":"Unsupported in KM0 read-only mode"}});
+        }
+    };
+    json!({"id":id,"result":result})
+}
+
 impl Server {
     fn spawn(command: &mut Command, project: &Path) -> Result<Self> {
         isolate(command);
@@ -104,7 +121,7 @@ impl Server {
             match self.messages.recv_timeout(Duration::from_millis(40)) {
                 Ok(msg) if msg.get("method").is_some() && msg.get("id").is_some() => {
                     // No approval, elicitation, dynamic tools or credential exchange in this client.
-                    self.send(json!({"id":msg["id"],"error":{"code":-32601,"message":"Unsupported in KM0 read-only mode"}}))?;
+                    self.send(refusal(&msg))?;
                 }
                 Ok(msg) => return Ok(msg),
                 Err(RecvTimeoutError::Disconnected) => {
@@ -273,6 +290,12 @@ echo '{"method":"item/agentMessage/delta","params":{"threadId":"abc","turnId":"t
         let mut cmd = server(
             r#"
 echo '{"method":"item/commandExecution/requestApproval","id":21,"params":{}}'
+read -r reply
+case "$reply" in *21*decline*) ;; *) exit 4;; esac
+echo '{"method":"item/permissions/requestApproval","id":"perm","params":{"permissions":{"network":{"enabled":true}}}}'
+read -r reply
+case "$reply" in *perm*'"permissions":{}'*'"scope":"turn"'*) ;; *) exit 5;; esac
+echo '{"method":"account/chatgptAuthTokens/refresh","id":22,"params":{}}'
 read -r reply
 case "$reply" in *-32601*) ;; *) exit 4;; esac
 echo '{"method":"item/completed","params":{"threadId":"abc","turnId":"other","item":{"type":"agentMessage","text":"wrong"}}}'
