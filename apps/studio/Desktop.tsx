@@ -15,7 +15,6 @@ import {
   MessageSquare,
   PanelLeft,
   Route,
-  Search,
   ShieldCheck,
   Square,
   SquarePen,
@@ -23,12 +22,13 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FilePicker } from "./FilePicker";
 import { HistoryStore } from "./history";
 import { Mark } from "./Mark";
 import { Profiles, type Settings } from "./Profiles";
 import { Elapsed, Pulse } from "./Pulse";
+import { Highlight, SearchBox, SearchResults } from "./Search";
 import { Updates } from "./Updates";
 
 const batchStates = { reused: "沿用已完成结果", done: "已完成", running: "执行中", failed: "未完成" };
@@ -280,14 +280,16 @@ function Workspace({
   const task = activeChat?.turns.find((t) => t.id === running);
   const workers = task?.steps.filter((s) => s.state === "running") ?? [];
   const phase = workers.at(-1) ?? task?.steps.at(-1);
-  const folders = threads.filter((c) => !!c.archived === archived);
-  const visible = filter.trim()
-    ? folders.filter((c) =>
-        c.turns.some((t) =>
-          [t.text, t.path, t.answer].some((v) => v?.toLowerCase().includes(filter.trim().toLowerCase())),
-        ),
-      )
-    : folders;
+  const folders = useMemo(() => threads.filter((c) => !!c.archived === archived), [threads, archived]);
+  const [hit, locate] = useState<{ id: string; query: string }>();
+  const index = hit ? (chat?.turns.findIndex((t) => t.id === hit.id) ?? -1) : -1;
+  const hitsView = index >= 0;
+  const excerpt = hitsView ? chat?.turns.slice(Math.max(0, index - 3), index + 4) : chat?.turns.slice(-limit);
+  const found = useRef<HTMLElement>(null);
+  function changeFilter(value: string) {
+    filterBy(value);
+    if (!value.trim()) locate(undefined);
+  }
   const protectedChat = !!(
     running ||
     deciding ||
@@ -316,6 +318,7 @@ function Workspace({
     return () => narrow.removeEventListener("change", resize);
   }, []);
   function navigate(id: string) {
+    locate(undefined);
     viewArchive(!!threads.find((t) => t.id === id)?.archived);
     if (current === id) {
       if (window.innerWidth <= 760) toggle(false);
@@ -372,7 +375,7 @@ function Workspace({
     const saved = await store.organize(chat, action);
     decide(false);
     if (!saved) return;
-    filterBy("");
+    changeFilter("");
     removeDialog.current?.close();
     if (action === "restore") viewArchive(false);
     else navigate("");
@@ -382,12 +385,15 @@ function Workspace({
     else modal.current?.close();
   }, [editing]);
   useEffect(() => {
-    if (chat && feed.current) {
+    if (hit && found.current) {
+      const el = found.current.querySelector("mark") ?? found.current;
+      el.scrollIntoView({ block: "center" });
+    } else if (chat && feed.current) {
       const pending = feed.current.querySelector("[data-pending]");
       if (pending) pending.scrollIntoView({ block: "start" });
       else feed.current.scrollTop = feed.current.scrollHeight;
     }
-  }, [chat]);
+  }, [chat, hit]);
   useEffect(() => {
     if (trial && chat?.turns.some((t) => t.id === preview?.id)) {
       feed.current?.querySelector("[data-pending] .trial")?.scrollIntoView({ block: "nearest" });
@@ -619,7 +625,7 @@ function Workspace({
       write("");
       drafts.current.delete(current);
     }
-    filterBy("");
+    changeFilter("");
     viewArchive(false);
     offer("");
     if (retry) update(id, () => turn);
@@ -778,16 +784,7 @@ function Workspace({
           <Folder />
           {project}
         </div>
-        <label className="filter">
-          <Search />
-          <input
-            type="search"
-            aria-label="搜索对话"
-            placeholder="搜索对话与文件"
-            value={filter}
-            onChange={(e) => filterBy(e.target.value)}
-          />
-        </label>
+        <SearchBox value={filter} change={changeFilter} expand={toggle} />
         <div className="history-toggle">
           <button type="button" aria-pressed={!archived} onClick={() => viewArchive(false)}>
             对话
@@ -797,16 +794,31 @@ function Workspace({
           </button>
         </div>
         <nav>
-          {!visible.length && <small>{filter ? "没有匹配的对话" : archived ? "暂无归档" : "还没有对话"}</small>}
-          {visible.map((c) => (
-            <button type="button" key={c.id} className={chat === c ? "chosen" : ""} onClick={() => navigate(c.id)}>
-              <MessageSquare />
-              <span>{c.turns[0]?.text}</span>
-              {c.turns.some((t) => t.parked) && <Folder aria-label="已暂存" />}
-              {c.turns.some((t) => t.id === preview?.id) && <FilePenLine aria-label="待审提案" />}
-              {c.turns.some((t) => t.id === running) && <CircleDashed className="spin" />}
-            </button>
-          ))}
+          {filter.trim() ? (
+            <SearchResults
+              key={filter}
+              query={filter.trim()}
+              threads={folders}
+              selected={hit?.id}
+              jump={(thread, id) => {
+                navigate(thread);
+                locate({ id, query: filter.trim() });
+              }}
+            />
+          ) : (
+            <>
+              {!folders.length && <small>{archived ? "暂无归档" : "还没有对话"}</small>}
+              {folders.map((c) => (
+                <button type="button" key={c.id} className={chat === c ? "chosen" : ""} onClick={() => navigate(c.id)}>
+                  <MessageSquare />
+                  <span>{c.turns[0]?.text}</span>
+                  {c.turns.some((t) => t.parked) && <Folder aria-label="已暂存" />}
+                  {c.turns.some((t) => t.id === preview?.id) && <FilePenLine aria-label="待审提案" />}
+                  {c.turns.some((t) => t.id === running) && <CircleDashed className="spin" />}
+                </button>
+              ))}
+            </>
+          )}{" "}
         </nav>
         <Updates
           blocked={
@@ -871,6 +883,20 @@ function Workspace({
             {storageWarning}
           </div>
         )}
+        {hitsView && (
+          <div className="search-context">
+            <span>第 {index + 1} 轮 · 附近记录，发送时将续接最新对话</span>
+            <button
+              type="button"
+              onClick={() => {
+                locate(undefined);
+                show(40);
+              }}
+            >
+              回到最新消息
+            </button>
+          </div>
+        )}
         <div className="scroll" ref={feed}>
           <article>
             {!chat && (
@@ -920,7 +946,7 @@ function Workspace({
                 </div>
               </div>
             )}
-            {chat && chat.turns.length > limit && (
+            {!hitsView && chat && chat.turns.length > limit && (
               <button
                 type="button"
                 className="pill"
@@ -932,9 +958,16 @@ function Workspace({
                 查看更早记录（剩余 {chat.turns.length - limit} 条）
               </button>
             )}
-            {chat?.turns.slice(-limit).map((t) => (
-              <section key={t.id}>
-                <div className="bubble">{t.text}</div>
+            {excerpt?.map((t) => (
+              <section key={t.id} ref={hit?.id === t.id ? found : undefined} data-hit={hit?.id === t.id || undefined}>
+                <div className="bubble">
+                  <Highlight value={t.text} query={hit?.id === t.id ? hit.query : undefined} />
+                </div>
+                {hit?.id === t.id && t.path && (
+                  <div className="hit-path">
+                    <Highlight value={t.path} query={hit.query} />
+                  </div>
+                )}
                 <div className="identity">
                   <Mark /> KM0{" "}
                   <small>
@@ -1014,8 +1047,14 @@ function Workspace({
                                 : `初始参考 ${t.route.score} / 100`}
                         </div>
                       )}
-                      <div className={t.text === "/status" ? "reply git" : "reply"}>{t.answer}</div>
-                      {t.critique && <div className="reply verdict">{t.critique}</div>}
+                      <div className={t.text === "/status" ? "reply git" : "reply"}>
+                        <Highlight value={t.answer} query={hit?.id === t.id ? hit.query : undefined} />
+                      </div>
+                      {t.critique && (
+                        <div className="reply verdict">
+                          <Highlight value={t.critique} query={hit?.id === t.id ? hit.query : undefined} />
+                        </div>
+                      )}
                       {t.path ? (
                         preview?.id === t.id ? (
                           <div className="patch" data-pending>
@@ -1257,10 +1296,14 @@ function Workspace({
                       删除磁盘恢复点
                     </button>
                   )}
-                  {t.fallback && <div className="reply verdict">API 兜底 · {t.fallback}</div>}
+                  {t.fallback && (
+                    <div className="reply verdict">
+                      API 兜底 · <Highlight value={t.fallback} query={hit?.id === t.id ? hit.query : undefined} />
+                    </div>
+                  )}
                   {t.error && (
                     <div className="failure" role="alert">
-                      {t.error}
+                      <Highlight value={t.error} query={hit?.id === t.id ? hit.query : undefined} />
                       {retryable === t.id && settings.fallback && (
                         <details className="fallback">
                           <summary>
@@ -1344,6 +1387,7 @@ function Workspace({
               type="button"
               className="now"
               onClick={() => {
+                locate(undefined);
                 if (chat !== activeChat) navigate(activeChat.id);
                 requestAnimationFrame(() => {
                   if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;

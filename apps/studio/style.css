@@ -1410,3 +1410,64 @@ fieldset {
 .history-toggle button:focus-visible {
   outline: 2px solid #7096ff;
 }
+.filter input {
+  min-width: 0;
+}
+.filter kbd {
+  font: 11px system-ui;
+  flex: none;
+  color: #c4cde2;
+  background: #ffffff0d;
+  border: 1px solid #ffffff28;
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+.native .brand ~ nav button.search-hit {
+  text-align: left;
+  justify-content: space-between;
+}
+.native aside nav .search-hit small,
+.hit-count {
+  display: block;
+  font-size: 11px;
+  color: #abc1e3;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.hit-count {
+  padding: 7px 10px;
+}
+.native .search-hit:focus-visible {
+  outline: 2px solid #7ee7ea;
+  outline-offset: -2px;
+}
+.native mark {
+  background: #ffdc85;
+  color: #302101;
+  border-radius: 3px;
+}
+.native section[data-hit] {
+  box-shadow: inset 3px 0 #566bff;
+  padding-inline: 14px;
+  background: linear-gradient(105deg, #546dff0f, transparent);
+  border-radius: 10px;
+}
+.search-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 18px;
+  background: #ebf1ff;
+  color: #384b89;
+  font-size: 13px;
+}
+.native main .search-context button {
+  color: #3041ac;
+  font-weight: 600;
+}
+.hit-path {
+  font: 12px monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+}
