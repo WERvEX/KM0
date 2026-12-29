@@ -23,10 +23,15 @@ def wait_for(db, project, process=None, message=False):
                         if not key.endswith(str(project.resolve()).encode()):
                             continue
                         if not message:
+                            if process and not conn.execute("SELECT 1 FROM summaries WHERE project=? AND id='seed'", (key,)).fetchone():
+                                continue
                             return
                         for (body,) in conn.execute("SELECT body FROM history WHERE project=? AND body IS NOT NULL", (key,)):
-                            turn = json.loads(body)["turns"][-1]
+                            turns = json.loads(body)["turns"]
+                            turn = turns[-1]
                             if turn["text"] == "/status" and "visible.txt" in turn.get("answer", ""):
+                                if len(turns) != 122 or turns[0]["answer"] != "oldest":
+                                    raise RuntimeError("Paged save lost existing turns")
                                 return
                 finally:
                     conn.close()
@@ -62,6 +67,22 @@ def linux(binary):
         env = {k: os.environ[k] for k in ("DISPLAY", "PATH", "XAUTHORITY", "LD_LIBRARY_PATH", "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
         env.update(HOME=folder, LANG="C.UTF-8", WEBKIT_DISABLE_DMABUF_RENDERER="1", WEBKIT_DISABLE_COMPOSITING_MODE="1")
         db = home / ".local/share/dev.km0.studio/history.sqlite3"
+        # Open a pre-pagination Studio database and append through the actual UI.
+        db.parent.mkdir(parents=True, exist_ok=True)
+        key = str(project.resolve()).encode()
+        conn = sqlite3.connect(db)
+        try:
+            conn.executescript("""
+                CREATE TABLE projects(project BLOB PRIMARY KEY);
+                CREATE TABLE history(project BLOB,id TEXT,revision INTEGER NOT NULL,body TEXT,
+                                      PRIMARY KEY(project,id), UNIQUE(project,revision));
+            """)
+            turns = [{"id": str(i), "text": f"older {i}", "answer": "oldest" if not i else "ok", "steps": []} for i in range(121)]
+            conn.execute("INSERT INTO projects VALUES (?)", (key,))
+            conn.execute("INSERT INTO history VALUES (?, 'seed', 1, ?)", (key, json.dumps({"id": "seed", "turns": turns})))
+            conn.commit()
+        finally:
+            conn.close()
         process = subprocess.Popen([binary, "--project", project], env=env)
         try:
             wait_for(db, project, process)
@@ -83,7 +104,7 @@ def linux(binary):
             request_close(window)
             if process.wait(timeout=12) != 0:
                 raise RuntimeError("Studio did not exit normally")
-            print("Verified native Linux WebView, draft protection, Git reply, persistence and normal exit")
+            print("Verified native Linux WebView, draft protection, Git reply, paged append and normal exit")
         finally:
             process.terminate()
             try:

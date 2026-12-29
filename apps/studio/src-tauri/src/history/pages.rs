@@ -1,0 +1,428 @@
+// Derived data only. An older Studio can still read and update the original
+// history table. A cache miss costs a scan of one conversation at a time.
+use super::*;
+use serde_json::{Value, json, value::RawValue};
+
+#[derive(Deserialize)]
+struct Conversation<'a> {
+    id: String,
+    archived: Option<bool>,
+    agent: Option<String>,
+    #[serde(borrow)]
+    turns: Vec<&'a RawValue>,
+}
+
+fn invalid() -> rusqlite::Error {
+    rusqlite::Error::InvalidQuery
+}
+
+fn parse<'a>(body: &'a str, id: &str) -> rusqlite::Result<Conversation<'a>> {
+    let chat: Conversation = serde_json::from_str(body).map_err(|_| invalid())?;
+    if chat.id != id || chat.turns.is_empty() {
+        return Err(invalid());
+    }
+    Ok(chat)
+}
+
+fn turn(raw: &RawValue) -> rusqlite::Result<Value> {
+    let t: Value = serde_json::from_str(raw.get()).map_err(|_| invalid())?;
+    if !t["id"].is_string() || !t["text"].is_string() || !t["steps"].is_array() {
+        return Err(invalid());
+    }
+    Ok(t)
+}
+
+fn summary(id: &str, body: &str) -> rusqlite::Result<(String, String)> {
+    let c = parse(body, id)?;
+    let mut title = String::new();
+    let mut protected = Vec::new();
+    for (i, raw) in c.turns.iter().enumerate() {
+        let t = turn(raw)?;
+        if i == 0 {
+            title = t["text"].as_str().unwrap().chars().take(160).collect();
+        }
+        if t["saved"] == true || t["parked"] == true || t["batch"] == true {
+            protected.push(json!({"index":i,"id":t["id"],"saved":t["saved"],"parked":t["parked"]}));
+        }
+    }
+    // RawValue slices borrow the original UTF-8 string. Store byte offsets,
+    // never a second copy of message text. Pages run backwards from the end.
+    let spans = c
+        .turns
+        .rchunks(40)
+        .map(|chunk| {
+            let first = chunk[0].get();
+            let last = chunk.last().unwrap().get();
+            let start = first.as_ptr() as usize - body.as_ptr() as usize;
+            let stop = last.as_ptr() as usize - body.as_ptr() as usize + last.len();
+            (start, stop)
+        })
+        .collect::<Vec<_>>();
+    Ok((
+        json!({"id":id,"archived":c.archived.unwrap_or(false),"agent":c.agent,
+              "title":title,"offset":c.turns.len(),"protected":protected,"turns":[]})
+        .to_string(),
+        serde_json::to_string(&spans).map_err(|_| invalid())?,
+    ))
+}
+
+pub(super) fn directory(
+    db: &mut Connection,
+    project: &[u8],
+    since: i64,
+) -> rusqlite::Result<Vec<Row>> {
+    let tx = db.transaction()?;
+    let mut rows = Vec::new();
+    let mut missing = Vec::new();
+    {
+        let mut stmt = tx.prepare(
+            "SELECT h.id,h.revision,h.body IS NULL,s.summary FROM history h
+            LEFT JOIN summaries s USING(project,id,revision)
+            WHERE h.project=? AND h.revision>? ORDER BY h.revision DESC",
+        )?;
+        let mut cursor = stmt.query(params![project, since])?;
+        while let Some(r) = cursor.next()? {
+            let id: String = r.get(0)?;
+            let revision = r.get(1)?;
+            let mut body: Option<String> = r.get(3)?;
+            if body.is_none() && !r.get::<_, bool>(2)? {
+                let raw: String = tx.query_row(
+                    "SELECT body FROM history WHERE project=? AND id=?",
+                    params![project, id],
+                    |r| r.get(0),
+                )?;
+                let (header, spans) = summary(&id, &raw)?;
+                body = Some(header);
+                missing.push((rows.len(), spans));
+            }
+            rows.push(Row { id, revision, body });
+        }
+    }
+    tx.commit()?;
+    if !missing.is_empty() {
+        let tx = db.transaction_with_behavior(Immediate)?;
+        for (pos, spans) in missing {
+            let r = &rows[pos];
+            tx.execute("INSERT OR REPLACE INTO summaries SELECT project,id,revision,?,? FROM history WHERE project=? AND id=? AND revision=? AND body IS NOT NULL",params![r.body,spans,project,r.id,r.revision])?;
+        }
+        tx.commit()?;
+    }
+    Ok(rows)
+}
+
+#[derive(Deserialize)]
+pub struct Slice {
+    id: String,
+    revision: i64,
+    end: usize,
+}
+
+fn body(db: &Connection, project: &[u8], s: &Slice) -> rusqlite::Result<String> {
+    db.query_row(
+        "SELECT body FROM history WHERE project=? AND id=? AND revision=? AND body IS NOT NULL",
+        params![project, s.id, s.revision],
+        |r| r.get(0),
+    )
+}
+
+fn page(db: &Connection, project: &[u8], s: &Slice) -> rusqlite::Result<String> {
+    let tx = db.unchecked_transaction()?;
+    let range=tx.query_row("SELECT h.rowid,json_extract(summary,'$.offset'),spans FROM history h JOIN summaries USING(project,id,revision) WHERE h.project=? AND h.id=? AND h.revision=?",
+        params![project,s.id,s.revision],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,u32>(1)? as usize,r.get::<_,String>(2)?))).optional()?;
+    if let Some((row, count, spans)) = range
+        && count >= s.end
+        && (count - s.end).is_multiple_of(40)
+    {
+        let spans: Vec<(usize, usize)> = serde_json::from_str(&spans).map_err(|_| invalid())?;
+        let &(start, stop) = spans.get((count - s.end) / 40).ok_or_else(invalid)?;
+        let blob = tx.blob_open(rusqlite::MAIN_DB, "history", "body", row, true)?;
+        if start >= stop || stop > blob.len() {
+            return Err(invalid());
+        }
+        let mut bytes = vec![0; stop - start + 2];
+        bytes[0] = b'[';
+        bytes[stop - start + 1] = b']';
+        blob.read_at_exact(&mut bytes[1..=stop - start], start)?;
+        return String::from_utf8(bytes).map_err(|_| invalid());
+    }
+    // An append can shift page boundaries while a window is open.
+    let text = body(&tx, project, s)?;
+    let c = parse(&text, &s.id)?;
+    let slice = c
+        .turns
+        .get(s.end.saturating_sub(40)..s.end)
+        .ok_or_else(invalid)?;
+    serde_json::to_string(slice).map_err(|_| invalid())
+}
+
+// CAS was checked inside the same immediate transaction. No hidden turn can
+// be replaced by a stale window or omitted on append, archive or rating edits.
+pub(super) fn prepend(
+    db: &Connection,
+    project: &[u8],
+    id: &str,
+    revision: i64,
+    offset: usize,
+    text: String,
+) -> rusqlite::Result<String> {
+    let old = body(
+        db,
+        project,
+        &Slice {
+            id: id.into(),
+            revision,
+            end: offset,
+        },
+    )?;
+    let previous = parse(&old, id)?;
+    let next = parse(&text, id)?;
+    let prefix = previous.turns.get(..offset).ok_or_else(invalid)?;
+    let suffix = &previous.turns[offset..];
+    if suffix.is_empty() || suffix.len() > next.turns.len() {
+        return Err(invalid());
+    }
+    for (a, b) in suffix.iter().zip(&next.turns) {
+        if turn(a)?["id"] != turn(b)?["id"] {
+            return Err(invalid());
+        }
+    }
+    let mut parts: std::collections::BTreeMap<&str, &RawValue> =
+        serde_json::from_str(&text).map_err(|_| invalid())?;
+    let turns = prefix.iter().chain(&next.turns).collect::<Vec<_>>();
+    let merged = serde_json::value::to_raw_value(&turns).map_err(|_| invalid())?;
+    parts.insert("turns", &merged);
+    serde_json::to_string(&parts).map_err(|_| invalid())
+}
+
+#[tauri::command]
+pub async fn history_page(desktop: tauri::State<'_, Desktop>, slice: Slice) -> Result<String> {
+    let path = desktop.sessions.with_file_name("history.sqlite3");
+    let project = desktop.project.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        page(
+            &connect(&path)?,
+            project.as_os_str().as_encoded_bytes(),
+            &slice,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// Only expose the fields needed for scoring and the last four successful
+// exchanges. Never return Git output or file proposals as prompt context.
+fn evidence(
+    db: &Connection,
+    project: &[u8],
+    slices: &[Slice],
+    current: Option<&str>,
+) -> rusqlite::Result<Value> {
+    let mut result = json!({});
+    for s in slices {
+        let text = body(db, project, s)?;
+        let c = parse(&text, &s.id)?;
+        let mut context = std::collections::VecDeque::new();
+        let mut votes = vec![];
+        for raw in c.turns.get(..s.end).ok_or_else(invalid)? {
+            let mut t = turn(raw)?;
+            if current == Some(&s.id)
+                && t["text"] != "/status"
+                && t["path"].as_str().unwrap_or("").is_empty()
+                && let Some(answer) = t["answer"].as_str().filter(|a| !a.is_empty())
+            {
+                if context.len() == 4 {
+                    context.pop_front();
+                }
+                context.push_back(json!({"question":t["text"].as_str().unwrap().chars().take(1000).collect::<String>(),
+                    "answer":answer.chars().take(3000).collect::<String>()}));
+            }
+            if !t["route"].is_null() || t["batch"] == true {
+                t.as_object_mut().unwrap().retain(|k, _| {
+                    matches!(
+                        k.as_str(),
+                        "route"
+                            | "accepted"
+                            | "ratedAt"
+                            | "finishedAt"
+                            | "steps"
+                            | "batch"
+                            | "error"
+                            | "decision"
+                    )
+                });
+                if let Some(route) = t["route"].as_object_mut() {
+                    route.remove("candidates");
+                }
+                let steps = t["steps"].as_array_mut().unwrap();
+                steps.retain(|v| v["accepted"].is_boolean() && v["credit"].is_object());
+                for step in steps {
+                    step.as_object_mut()
+                        .unwrap()
+                        .retain(|k, _| matches!(k.as_str(), "accepted" | "ratedAt" | "credit"));
+                    step["credit"].as_object_mut().unwrap().remove("candidates");
+                }
+                if !t["route"].is_null() || !t["steps"].as_array().unwrap().is_empty() {
+                    for key in ["error", "decision"] {
+                        if let Some(value) = t.get_mut(key) {
+                            *value = json!(!value.as_str().unwrap_or("").is_empty());
+                        }
+                    }
+                    votes.push(t);
+                }
+            }
+        }
+        result[&s.id] = json!({"context":context,"turns":votes});
+    }
+    Ok(result)
+}
+
+fn search(
+    db: &Connection,
+    project: &[u8],
+    slices: &[Slice],
+    query: &str,
+    limit: usize,
+) -> rusqlite::Result<Value> {
+    let needle = query.to_lowercase();
+    let mut hits = vec![];
+    let mut total = 0;
+    for s in slices {
+        let text = body(db, project, s)?;
+        let c = parse(&text, &s.id)?;
+        for (index, raw) in c
+            .turns
+            .get(..s.end)
+            .ok_or_else(invalid)?
+            .iter()
+            .enumerate()
+            .rev()
+        {
+            let t = turn(raw)?;
+            for field in ["text", "path", "answer", "error", "critique", "fallback"] {
+                let Some(value) = t[field].as_str() else {
+                    continue;
+                };
+                let folded = value.to_lowercase();
+                let Some(at) = folded.find(&needle) else {
+                    continue;
+                };
+                total += 1;
+                if hits.len() < limit {
+                    let start = folded[..at].chars().count().saturating_sub(9);
+                    let snippet = value
+                        .chars()
+                        .skip(start)
+                        .take(needle.chars().count() + 49)
+                        .collect::<String>();
+                    hits.push(json!({"thread":s.id,"index":index,"id":t["id"],"snippet":if start>0 {format!("…{snippet}")} else {snippet}}));
+                }
+                break;
+            }
+        }
+    }
+    Ok(json!({"hits":hits,"total":total}))
+}
+
+#[tauri::command]
+pub async fn history_lookup(
+    desktop: tauri::State<'_, Desktop>,
+    slices: Vec<Slice>,
+    query: Option<String>,
+    limit: Option<usize>,
+    current: Option<String>,
+) -> Result<Value> {
+    let path = desktop.sessions.with_file_name("history.sqlite3");
+    let project = desktop.project.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = connect(&path)?;
+        let key = project.as_os_str().as_encoded_bytes();
+        match query {
+            Some(query) => search(&db, key, &slices, &query, limit.unwrap_or(30)),
+            None => evidence(&db, key, &slices, current.as_deref()),
+        }
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn large_history_pages_are_revision_scoped_and_preserve_the_prefix() {
+        let path = std::env::temp_dir().join(format!("studio-pages-{}.db", std::process::id()));
+        let mut db = connect(&path).unwrap();
+        let mut other = connect(&path).unwrap();
+        let mut turns=(0..10003).map(|i|json!({"id":i.to_string(),"text":format!("标题🙂 {i}"),"answer":"x".repeat(550),"steps":[]})).collect::<Vec<_>>();
+        turns[1]["answer"] = json!("Earlier 一条 Answer");
+        turns[1]["saved"] = json!(true);
+        turns[2]["route"] = json!({"elapsed_ms":3,"candidates":["omit"]});
+        turns[9962]["text"] = json!("/status");
+        let text = json!({"id":"a","turns":turns}).to_string();
+        assert!(text.len() > 6000000);
+        read(
+            &mut db,
+            b"p",
+            0,
+            Some(vec![Entry {
+                id: "a".into(),
+                body: text,
+            }]),
+        )
+        .unwrap();
+        for _ in 0..2 {
+            let rows = directory(&mut db, b"p", 0).unwrap();
+            let header = rows[0].body.as_ref().unwrap();
+            assert!(header.len() < 512);
+            assert!(header.contains("10003") && header.contains("saved"));
+        }
+        let mut slice = Slice {
+            id: "a".into(),
+            revision: 1,
+            end: 10003,
+        };
+        assert!(page(&db, b"other", &slice).is_err());
+        let last = page(&db, b"p", &slice).unwrap();
+        assert!(last.len() < 30000);
+        let mut tail: Vec<Value> = serde_json::from_str(&last).unwrap();
+        assert_eq!(tail, turns[9963..]);
+        slice.end = 3;
+        assert_eq!(
+            serde_json::from_str::<Vec<Value>>(&page(&db, b"p", &slice).unwrap()).unwrap(),
+            turns[..3]
+        );
+        slice.end = 9963;
+        let range = std::slice::from_ref(&slice);
+        let result = search(&db, b"p", range, "earlier 一条", 30).unwrap();
+        assert_eq!(result["hits"][0]["index"], 1);
+        let result = evidence(&db, b"p", range, Some("a")).unwrap();
+        assert_eq!(result["a"]["context"][3]["question"], "标题🙂 9961");
+        assert_eq!(result["a"]["turns"][0]["route"], json!({"elapsed_ms":3}));
+        tail.push(json!({"id":"new","text":"next","steps":[]}));
+        let updated = json!({"id":"a","turns":tail,"archived":true}).to_string();
+        assert!(write(&mut other, b"p", "a", 1, Some(updated.clone()), 9962).is_err());
+        assert_eq!(
+            write(&mut other, b"p", "a", 1, Some(updated.clone()), 9963).unwrap(),
+            Some(2)
+        );
+        assert_eq!(
+            write(&mut db, b"p", "a", 1, Some(updated), 9963).unwrap(),
+            None
+        );
+        assert!(page(&db, b"p", &slice).is_err());
+        slice.revision = 2;
+        let text = body(&db, b"p", &slice).unwrap();
+        let merged = parse(&text, "a").unwrap();
+        assert_eq!(merged.archived, Some(true));
+        assert_eq!(merged.turns.len(), 10004);
+        assert_eq!(turn(merged.turns[1]).unwrap(), turns[1]);
+        assert_eq!(turn(merged.turns[10003]).unwrap()["id"], "new");
+        assert_eq!(write(&mut db, b"p", "a", 2, None, 0).unwrap(), Some(3));
+        assert!(directory(&mut db, b"p", 2).unwrap()[0].body.is_none());
+        drop(other);
+        drop(db);
+        fs::remove_file(path).unwrap();
+    }
+}

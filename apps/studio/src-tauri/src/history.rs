@@ -1,4 +1,5 @@
 //! Local conversation log. The project key always comes from the native window.
+pub mod pages;
 use super::Desktop;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior::Immediate, params};
 use serde::{Deserialize, Serialize};
@@ -36,7 +37,12 @@ fn connect(path: &Path) -> Result<Connection> {
         CREATE TABLE IF NOT EXISTS projects(project BLOB PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS history(
           project BLOB, id TEXT, revision INTEGER NOT NULL, body TEXT,
-          PRIMARY KEY(project,id), UNIQUE(project,revision));",
+          PRIMARY KEY(project,id), UNIQUE(project,revision));
+        CREATE TABLE IF NOT EXISTS summaries(
+          project BLOB, id TEXT, revision INTEGER NOT NULL, summary TEXT NOT NULL, spans TEXT NOT NULL,
+          PRIMARY KEY(project,id));
+        CREATE TRIGGER IF NOT EXISTS invalidate_summary AFTER INSERT ON history
+          BEGIN DELETE FROM summaries WHERE project=NEW.project AND id=NEW.id; END;",
     )
     .map_err(|e| e.to_string())?;
     Ok(db)
@@ -49,6 +55,7 @@ fn read(
     since: i64,
     legacy: Option<Vec<Entry>>,
 ) -> rusqlite::Result<Option<Vec<Row>>> {
+    let importing = legacy.is_some();
     if let Some(entries) = legacy {
         let tx = db.transaction_with_behavior(Immediate)?;
         if tx.execute("INSERT OR IGNORE INTO projects VALUES (?)", [project])? == 1 {
@@ -65,6 +72,9 @@ fn read(
         .exists([project])?
     {
         return Ok(None);
+    }
+    if !importing {
+        return pages::directory(db, project, since).map(Some);
     }
     let mut stmt=db.prepare("SELECT id,revision,body FROM history WHERE project=? AND revision>? ORDER BY revision DESC")?;
     let rows = stmt.query_map(params![project, since], |r| {
@@ -84,6 +94,7 @@ fn write(
     id: &str,
     expected: i64,
     body: Option<String>,
+    offset: usize,
 ) -> rusqlite::Result<Option<i64>> {
     let tx = db.transaction_with_behavior(Immediate)?;
     let current = tx
@@ -100,6 +111,10 @@ fn write(
     {
         return Ok(None);
     }
+    let body = match body {
+        Some(text) if offset > 0 => Some(pages::prepend(&tx, project, id, expected, offset, text)?),
+        body => body,
+    };
     let revision: i64 = tx.query_row(
         "SELECT coalesce(max(revision),0)+1 FROM history WHERE project=?",
         [project],
@@ -139,6 +154,7 @@ pub async fn write_history(
     id: String,
     expected: i64,
     body: Option<String>,
+    offset: Option<usize>,
 ) -> Result<Option<i64>> {
     let path = desktop.sessions.with_file_name("history.sqlite3");
     let project = desktop.project.clone();
@@ -149,6 +165,7 @@ pub async fn write_history(
             &id,
             expected,
             body,
+            offset.unwrap_or_default(),
         )
         .map_err(|e| e.to_string())
     })
@@ -167,25 +184,33 @@ mod tests {
             let mut b = connect(&path).unwrap();
             let old = || Entry {
                 id: "a".into(),
-                body: "old".into(),
+                body: r#"{"id":"a","turns":[{"id":"a","text":"old","steps":[]}]}"#.into(),
             };
             assert!(read(&mut a, b"p", 0, Some(vec![old(), old()])).is_err());
             assert!(read(&mut b, b"p", 0, None).unwrap().is_none());
             read(&mut a, b"p", 0, Some(vec![old()])).unwrap();
-            let large = "测".repeat(2100000);
+            let large = old().body.replace("old", &"测".repeat(2100000));
             assert_eq!(
-                write(&mut b, b"p", "a", 1, Some(large.clone())).unwrap(),
+                write(&mut b, b"p", "a", 1, Some(large.clone()), 0).unwrap(),
                 Some(2)
             );
-            assert_eq!(write(&mut a, b"p", "a", 1, None).unwrap(), None);
+            assert_eq!(write(&mut a, b"p", "a", 1, None, 0).unwrap(), None);
             assert_eq!(
-                write(&mut a, b"p", "b", 0, Some("b".into())).unwrap(),
+                write(
+                    &mut a,
+                    b"p",
+                    "b",
+                    0,
+                    Some(old().body.replace("\"a\"", "\"b\"")),
+                    0
+                )
+                .unwrap(),
                 Some(3)
             );
             let data = read(&mut a, b"p", 1, None).unwrap().unwrap();
-            assert_eq!(data[1].body.as_ref().unwrap(), &large);
-            assert_eq!(write(&mut b, b"p", "a", 2, None).unwrap(), Some(4));
-            assert_eq!(write(&mut a, b"p", "a", 0, Some(large)).unwrap(), None);
+            assert!(data[1].body.as_ref().unwrap().len() < 1024);
+            assert_eq!(write(&mut b, b"p", "a", 2, None, 0).unwrap(), Some(4));
+            assert_eq!(write(&mut a, b"p", "a", 0, Some(large), 0).unwrap(), None);
             let data = read(&mut a, b"p", 3, Some(vec![old()])).unwrap().unwrap();
             assert_eq!(data.len(), 1);
             assert!(data[0].body.is_none());

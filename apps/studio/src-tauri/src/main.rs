@@ -899,6 +899,8 @@ fn main() {
             finish_close,
             history::read_history,
             history::write_history,
+            history::pages::history_page,
+            history::pages::history_lookup,
             updates::update_info,
             updates::check_update,
             updates::download_update,

@@ -145,7 +145,15 @@ type Turn = {
 };
 type Change = { operation: Operation; name: string; diff: string };
 type Report = { command: string; status: string; elapsed_ms: number; exit_code: number | null; tail: string };
-export type Thread = { archived?: boolean; id: string; turns: Turn[]; agent?: string };
+export type Thread = {
+  title?: string;
+  offset?: number;
+  protected?: { id: string; index: number; saved?: boolean; parked?: boolean }[];
+  archived?: boolean;
+  id: string;
+  turns: Turn[];
+  agent?: string;
+};
 const FileDiff = memo(function FileDiff({ change, first }: { change: Change; first: boolean }) {
   const diff = change.diff.split("\n").slice(2).join("\n");
   const added = diff.match(/^\+/gm)?.length ?? 0;
@@ -217,10 +225,13 @@ function Workspace({
     };
   }, [store]);
   const [limit, show] = useState(40);
+  const paging = useRef(false);
   const anchor = useRef<number | null>(null);
   useLayoutEffect(() => {
-    if (limit > 40 && anchor.current !== null && feed.current)
+    if (limit > 40 && anchor.current !== null && feed.current) {
       feed.current.scrollTop += feed.current.scrollHeight - anchor.current;
+      paging.current = true;
+    }
     anchor.current = null;
   }, [limit]);
   const [archived, viewArchive] = useState(false);
@@ -282,12 +293,19 @@ function Workspace({
   const config = settings.config;
   const profiles = Object.entries(config?.profiles ?? {}).filter(([, p]) => p.enabled);
   const chat = threads.find((t) => t.id === current);
+  const unloaded = !!chat && !chat.turns.length;
+
+  const hidden = (c: Thread) => c.protected?.filter((t) => t.index < (c.offset ?? 0));
   const activeChat = running ? threads.find((c) => c.turns.some((t) => t.id === running)) : undefined;
   const task = activeChat?.turns.find((t) => t.id === running);
   const workers = task?.steps.filter((s) => s.state === "running") ?? [];
   const phase = workers.at(-1) ?? task?.steps.at(-1);
   const folders = useMemo(() => threads.filter((c) => !!c.archived === archived), [threads, archived]);
-  const [hit, locate] = useState<{ id: string; query: string }>();
+  const [hit, locate] = useState<{ id: string; query: string; position: number }>();
+  useEffect(() => {
+    if (chat && (!chat.turns.length || (hit && (chat.offset ?? 0) > Math.max(0, hit.position - 3))))
+      void store.older(chat, hit?.position);
+  }, [store, chat, hit]);
   const index = hit ? (chat?.turns.findIndex((t) => t.id === hit.id) ?? -1) : -1;
   const hitsView = index >= 0;
   const excerpt = hitsView ? chat?.turns.slice(Math.max(0, index - 3), index + 4) : chat?.turns.slice(-limit);
@@ -297,6 +315,8 @@ function Workspace({
     if (!value.trim()) locate(undefined);
   }
   const protectedChat = !!(
+    unloaded ||
+    (chat && hidden(chat)?.some((t) => t.parked || t.saved || resumable.includes(t.id))) ||
     running ||
     deciding ||
     searching ||
@@ -364,7 +384,7 @@ function Workspace({
     );
   }
   useEffect(() => {
-    if (protectedChat) return;
+    if (protectedChat && !unloaded) return;
     const refresh = () => {
       if (!document.hidden) void store.sync();
     };
@@ -374,7 +394,7 @@ function Workspace({
       window.removeEventListener("focus", refresh);
       clearInterval(timer);
     };
-  }, [store, protectedChat]);
+  }, [store, protectedChat, unloaded]);
   async function organize(action: "archive" | "restore" | "remove") {
     if (!chat || protectedChat || (action === "remove" && !chat.archived)) return;
     decide(true);
@@ -391,6 +411,10 @@ function Workspace({
     else modal.current?.close();
   }, [editing]);
   useEffect(() => {
+    if (paging.current && limit > 40) {
+      paging.current = false;
+      return;
+    }
     if (hit && found.current) {
       const el = found.current.querySelector("mark") ?? found.current;
       el.scrollIntoView({ block: "center" });
@@ -399,7 +423,7 @@ function Workspace({
       if (pending) pending.scrollIntoView({ block: "start" });
       else feed.current.scrollTop = feed.current.scrollHeight;
     }
-  }, [chat, hit]);
+  }, [chat, hit, limit]);
   useEffect(() => {
     if (trial && chat?.turns.some((t) => t.id === preview?.id)) {
       feed.current?.querySelector("[data-pending] .trial")?.scrollIntoView({ block: "nearest" });
@@ -586,6 +610,7 @@ function Workspace({
     }
   }
   async function send(retry?: Turn, replan = false) {
+    if (unloaded) return;
     const text = retry?.text ?? (deleting && !draft.trim() ? `预览删除 ${path?.trim()}` : draft.trim());
     if (!retry && sendingFile && operation !== "edit" && path?.trim().includes("\n")) {
       warn("新增和删除每次只允许指定一个文件");
@@ -621,10 +646,6 @@ function Workspace({
         .filter((t) => t.answer && !t.path && t.text !== "/status")
         .slice(-4)
         .map((t) => ({ question: t.text.slice(0, 1000), answer: t.answer?.slice(0, 3000) })) ?? [];
-    const question =
-      retry || local || sendingFile || nativeSession || !history.length
-        ? text
-        : `Earlier conversation (context only): ${JSON.stringify(history)}\nCurrent question: ${text}`;
     cancelled.current = false;
     run(id);
     stop(false);
@@ -685,9 +706,24 @@ function Workspace({
     setPath(null);
     try {
       if (!(await store.beforeDispatch(chat?.id ?? id)) || cancelled.current) {
-        update(id, (t) => ({ ...t, error: cancelled.current ? "任务已停止" : "对话发生冲突，本次请求未发送。" }));
+        update(id, (t) => ({ ...t, error: cancelled.current ? "任务已停止" : "对话未能安全保存，本次请求未发送。" }));
         return;
       }
+      const routeAutomatically = !(local || (!retry && ((sendingFile && !native) || selected)));
+      const needsContext = !(retry || local || sendingFile || nativeSession);
+      const hiddenData = routeAutomatically || needsContext ? await store.evidence(threads, chat?.id ?? "") : {};
+      if (cancelled.current) throw Error("任务已停止");
+      const context = [
+        ...(hiddenData[chat?.id ?? ""]?.context ?? []).map((t) => ({
+          question: t.question.slice(0, 1000),
+          answer: t.answer.slice(0, 3000),
+        })),
+        ...history,
+      ].slice(-4);
+      const question =
+        needsContext && context.length
+          ? `Earlier conversation (context only): ${JSON.stringify(context)}\nCurrent question: ${text}`
+          : text;
       const request = {
         id,
         conversation: chat?.id ?? id,
@@ -703,7 +739,9 @@ function Workspace({
         operation: turn.operation,
         native: grouped || (sendingFile && native),
         team: canTeam && team,
-        votes: local || (!retry && ((sendingFile && !native) || selected)) ? [] : recentVotes(threads),
+        votes: routeAutomatically
+          ? recentVotes(threads.map((c) => ({ ...c, turns: [...(hiddenData[c.id]?.turns ?? []), ...c.turns] })))
+          : [],
       };
       const { answer, changes, route, author, verdict } = await invoke<{
         author: string | null;
@@ -804,11 +842,12 @@ function Workspace({
             <SearchResults
               key={filter}
               query={filter.trim()}
+              store={store}
               threads={folders}
               selected={hit?.id}
-              jump={(thread, id) => {
+              jump={(thread, id, position) => {
                 navigate(thread);
-                locate({ id, query: filter.trim() });
+                locate({ id, position, query: filter.trim() });
               }}
             />
           ) : (
@@ -817,8 +856,10 @@ function Workspace({
               {folders.map((c) => (
                 <button type="button" key={c.id} className={chat === c ? "chosen" : ""} onClick={() => navigate(c.id)}>
                   <MessageSquare />
-                  <span>{c.turns[0]?.text}</span>
-                  {c.turns.some((t) => t.parked) && <Folder aria-label="已暂存" />}
+                  <span>{c.title ?? c.turns[0]?.text}</span>
+                  {(hidden(c)?.some((t) => t.parked) || c.turns.some((t) => t.parked)) && (
+                    <Folder aria-label="已暂存" />
+                  )}
                   {c.turns.some((t) => t.id === preview?.id) && <FilePenLine aria-label="待审提案" />}
                   {c.turns.some((t) => t.id === running) && <CircleDashed className="spin" />}
                 </button>
@@ -855,7 +896,7 @@ function Workspace({
           <button type="button" aria-label="侧边栏" onClick={() => toggle(!wide)}>
             <PanelLeft />
           </button>
-          <span>{chat?.turns[0]?.text || "新建对话"}</span>
+          <span>{chat?.title || chat?.turns[0]?.text || "新建对话"}</span>
           {chat && (
             <div className="history-actions">
               <button
@@ -913,14 +954,14 @@ function Workspace({
                 >
                   保留本窗口副本
                 </button>
-                <small>副本只保留文字，不复制会话绑定、评分或文件操作。请先处理草稿与待办。</small>
+                <small>副本只保留本窗口已加载的文字，不复制会话绑定、评分或文件操作。请先处理草稿与待办。</small>
               </>
             )}
           </div>
         )}
         {hitsView && (
           <div className="search-context">
-            <span>第 {index + 1} 轮 · 附近记录，发送时将续接最新对话</span>
+            <span>第 {(chat?.offset ?? 0) + index + 1} 轮 · 附近记录，发送时将续接最新对话</span>
             <button
               type="button"
               onClick={() => {
@@ -981,16 +1022,22 @@ function Workspace({
                 </div>
               </div>
             )}
-            {!hitsView && chat && chat.turns.length > limit && (
+            {unloaded && chat && (
+              <button type="button" onClick={() => void store.older(chat)}>
+                读取对话记录
+              </button>
+            )}
+            {!unloaded && !hitsView && chat && (chat.offset ?? 0) + chat.turns.length > limit && (
               <button
                 type="button"
                 className="pill"
-                onClick={() => {
+                onClick={async () => {
+                  if (chat.turns.length <= limit && !(await store.older(chat))) return;
                   anchor.current = feed.current?.scrollHeight ?? null;
                   show(limit + 40);
                 }}
               >
-                查看更早记录（剩余 {chat.turns.length - limit} 条）
+                查看更早记录（剩余 {(chat.offset ?? 0) + chat.turns.length - limit} 条）
               </button>
             )}
             {excerpt?.map((t) => (
@@ -1740,6 +1787,7 @@ function Workspace({
                   aria-label="发送"
                   className="send primary"
                   disabled={
+                    unloaded ||
                     (!draft.trim() && !deleting) ||
                     searching ||
                     deciding ||
@@ -1951,7 +1999,7 @@ function Workspace({
       />
       <dialog ref={removeDialog} aria-label="确认移除本地对话">
         <h3>移除这段归档对话？</h3>
-        <p>{chat?.turns[0]?.text.slice(0, 100)}</p>
+        <p>{(chat?.title ?? chat?.turns[0]?.text)?.slice(0, 100)}</p>
         <p>将永久移除 Studio 中这段对话、反馈和计时记录。原生 CLI 会话、映射文件、项目文件及外部记忆会保留。</p>
         <div className="bar">
           <button type="button" onClick={() => removeDialog.current?.close()}>

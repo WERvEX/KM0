@@ -40,7 +40,38 @@ try {
               rows = args.legacy.map((entry, i) => ({ ...entry, revision: args.legacy.length - i }));
               localStorage.setItem("mock-db", JSON.stringify(rows));
             }
-            return rows?.filter((r) => r.revision > args.since) ?? null;
+            return (
+              rows
+                ?.filter((r) => r.revision > args.since)
+                .map((r) => {
+                  if (args.legacy || !r.body) return r;
+                  const c = JSON.parse(r.body);
+                  return {
+                    ...r,
+                    body: JSON.stringify({ ...c, title: c.turns[0].text, offset: c.turns.length, turns: [] }),
+                  };
+                }) ?? null
+            );
+          }
+          case "history_page": {
+            const row = JSON.parse(localStorage.getItem("mock-db")).find(
+              (r) => r.id === args.slice.id && r.revision === args.slice.revision,
+            );
+            return JSON.stringify(JSON.parse(row.body).turns.slice(Math.max(0, args.slice.end - 40), args.slice.end));
+          }
+          case "history_lookup": {
+            if (!args.query) return {};
+            const rows = JSON.parse(localStorage.getItem("mock-db"));
+            const hits = args.slices.flatMap((s) =>
+              JSON.parse(rows.find((r) => r.id === s.id).body)
+                .turns.slice(0, s.end)
+                .flatMap((t, index) => {
+                  const snippet = [t.answer, t.text].find((v) => v?.toLowerCase().includes(args.query.toLowerCase()));
+                  return snippet ? [{ thread: s.id, index, id: t.id, snippet }] : [];
+                })
+                .reverse(),
+            );
+            return { total: hits.length, hits: hits.slice(0, args.limit) };
           }
           case "write_history": {
             const rows = JSON.parse(localStorage.getItem("mock-db"));
@@ -274,6 +305,18 @@ try {
   await click("查看更早记录（剩余 15 条）");
   await page.getByText("done 0", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem("km0:native:1:/repo")), null);
+  // A cold reopen should fetch one 40-turn page. A search outside it must
+  // still jump to the correct record before we exercise the conflict path.
+  await page.reload();
+  await page.getByText("done 54", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.calls.filter((c) => c === "history_page").length), 1);
+  await search.fill("DONE 0");
+  await page.locator(".search-hit").waitFor();
+  await search.press("Enter");
+  await page.locator("section[data-hit] mark").waitFor();
+  assert.equal(await page.locator("section[data-hit] mark").textContent(), "done 0");
+  await click("回到最新消息");
+  await search.press("Escape");
   const other = { id: "other", turns: [{ id: "other", text: "another", answer: "third", steps: [] }] };
   const insert = async (t, revision) =>
     page.evaluate(
