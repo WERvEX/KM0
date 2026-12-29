@@ -121,7 +121,7 @@ function Basis({ route }: { route: Routing }) {
     </details>
   );
 }
-const operations = { edit: "修改", create: "新增", delete: "删除" };
+const operations = { edit: "修改", create: "新增", mixed: "修改并新增", delete: "删除" };
 type Operation = keyof typeof operations;
 type Turn = {
   operation?: Operation;
@@ -329,6 +329,12 @@ function Workspace({
   const [team, allowTeam] = useState(false);
   const canTeam = !selected && path === null && profiles.length >= 3;
   const sendingFile = path !== null;
+  const mixed = sendingFile && operation === "mixed";
+  const addition = mixed && path.startsWith("+ ") ? (path.split("\n")[0]?.slice(2) ?? "") : "";
+  const existing = mixed && path.startsWith("+ ") ? path.split("\n").slice(1).join("\n") : (path ?? "");
+  function setExisting(value: string) {
+    setPath(mixed ? `+ ${addition}\n${value}` : value);
+  }
   const deleting = sendingFile && operation === "delete";
   const canBatch = operation === "edit" && sendingFile && native && !selected;
   const batch = canBatch && runner;
@@ -612,7 +618,15 @@ function Workspace({
   async function send(retry?: Turn, replan = false) {
     if (unloaded) return;
     const text = retry?.text ?? (deleting && !draft.trim() ? `预览删除 ${path?.trim()}` : draft.trim());
-    if (!retry && sendingFile && operation !== "edit" && path?.trim().includes("\n")) {
+    if (
+      !retry &&
+      mixed &&
+      (!addition.trim() || !existing.trim() || existing.split("\n").some((p) => p.trim().startsWith("+ ")))
+    ) {
+      warn("请指定一个新增路径，并选择 1 到 7 个已跟踪文件。");
+      return;
+    }
+    if (!retry && sendingFile && !mixed && operation !== "edit" && path?.trim().includes("\n")) {
       warn("新增和删除每次只允许指定一个文件");
       return;
     }
@@ -1260,7 +1274,9 @@ function Workspace({
                                       ? "确认删除"
                                       : t.operation === "create"
                                         ? "确认新增"
-                                        : "确认写入") + (check ? "并测试" : "")}
+                                        : t.operation === "mixed"
+                                          ? "确认修改并新增"
+                                          : "确认写入") + (check ? "并测试" : "")}
                               </button>
                               <button type="button" disabled={!!running || deciding} onClick={() => resolve(t, false)}>
                                 放弃
@@ -1589,29 +1605,31 @@ function Workspace({
                 </select>
                 <textarea
                   aria-label="文件路径"
-                  rows={Math.min(4, path.split("\n").length + 1)}
-                  value={path}
+                  rows={Math.min(4, existing.split("\n").length + 1)}
+                  value={existing}
                   disabled={searching}
                   onChange={(e) => {
                     warn("");
-                    setPath(e.target.value);
+                    setExisting(e.target.value);
                   }}
                   placeholder={
                     operation === "create"
                       ? "新文件路径，例如 src/utils.ts"
                       : deleting
                         ? "一个已跟踪且无改动的文件"
-                        : "每行一个已跟踪路径，最多 8 个"
+                        : mixed
+                          ? "要修改的已跟踪路径，每行一个，最多 7 个"
+                          : "每行一个已跟踪路径，最多 8 个"
                   }
                 />
                 {operation !== "create" && (
                   <FilePicker
-                    limit={deleting ? 1 : 8}
+                    limit={deleting ? 1 : mixed ? 7 : 8}
                     disabled={searching || !!running || deciding}
-                    value={path}
+                    value={existing}
                     change={(paths) => {
                       warn("");
-                      setPath(paths);
+                      setExisting(paths);
                     }}
                   />
                 )}
@@ -1640,6 +1658,20 @@ function Workspace({
                   <X />
                 </button>
               </div>
+            )}
+            {mixed && (
+              <label className="mixed-path">
+                <span>同时新增</span>
+                <input
+                  aria-label="新增文件路径"
+                  placeholder="已有目录中的新路径，例如 src/helper.ts"
+                  value={addition}
+                  onChange={(e) => {
+                    warn("");
+                    setPath(`+ ${e.target.value}\n${existing}`);
+                  }}
+                />
+              </label>
             )}
             {deleting && (
               <div className="native-notice">本机生成删除预览，不调用模型。只有勾选确认并点击删除后才会移除文件。</div>
@@ -1673,9 +1705,11 @@ function Workspace({
                   ? "删除原因（可选）"
                   : operation === "create" && sendingFile
                     ? "描述要生成的内容…"
-                    : sendingFile
-                      ? "描述需求，可用文件名或函数名推荐文件…"
-                      : "询问项目，或输入 /status 查看 Git 变更"
+                    : mixed
+                      ? "描述新增文件与现有代码如何配合…"
+                      : sendingFile
+                        ? "描述需求，可用文件名或函数名推荐文件…"
+                        : "询问项目，或输入 /status 查看 Git 变更"
               }
               value={draft}
               onChange={(e) => write(e.target.value)}

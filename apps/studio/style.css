@@ -1512,3 +1512,21 @@ fieldset {
   margin-top: 10px;
   white-space: pre-wrap;
 }
+.native .mixed-path {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: #116359;
+  background: #eefaf6;
+  border-radius: 10px;
+}
+.native .mixed-path input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #badfd5;
+  border-radius: 6px;
+  color: #173c37;
+}

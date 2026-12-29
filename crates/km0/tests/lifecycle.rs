@@ -169,3 +169,89 @@ fn deletion_undo_detects_index_changes() {
     assert!(undo.restore().is_err());
     assert!(!path.exists());
 }
+
+#[test]
+fn mixed_proposals_require_both_changes_and_preserve_external_work() {
+    use km0::edit::Operation::Mixed;
+    let repo = Repo::new("mixed");
+    let old = repo.0.join("src/old.py");
+    let new = repo.0.join("src/new.py");
+    let open = || {
+        Target::for_operation(
+            &repo.0,
+            &["+ src/new.py".into(), "src/old.py".into()],
+            Mixed,
+        )
+        .unwrap()
+    };
+    let both = r#"{"summary":"pair","changes":[{"index":0,"content":"from .new import value\n"},{"index":1,"content":"value = 9\n"}]}"#;
+    for paths in [
+        vec!["src/old.py"],
+        vec!["+ src/new.py"],
+        vec!["src/old.py", "+ src/new.py", "+ another"],
+        vec!["src/old.py", "+ src/old.py"],
+        vec!["src/old.py", "+ test.log"],
+    ] {
+        assert!(
+            Target::for_operation(
+                &repo.0,
+                &paths.into_iter().map(String::from).collect::<Vec<_>>(),
+                Mixed
+            )
+            .is_err()
+        );
+    }
+    for index in [0, 1, 2] {
+        let partial =
+            serde_json::json!({"summary":"partial","changes":[{"index":index,"content":"pass"}]});
+        assert!(open().propose(&partial.to_string()).is_err());
+    }
+    let proposal = open().propose(both).unwrap();
+    assert_eq!(proposal.changes[0].operation, Edit);
+    assert_eq!(proposal.changes[1].operation, Create);
+    let saved = proposal.save();
+    fs::write(&new, "external").unwrap();
+    assert!(proposal.apply().is_err());
+    assert_eq!(fs::read_to_string(&old).unwrap(), "value = 7\n");
+    assert_eq!(fs::read_to_string(&new).unwrap(), "external");
+    fs::remove_file(&new).unwrap();
+    let restored = saved.restore(open()).unwrap();
+    let (_, undo) = restored.apply_with_undo().unwrap();
+    assert_eq!(fs::read_to_string(&new).unwrap(), "value = 9\n");
+    undo.restore().unwrap();
+    assert!(!new.exists());
+    assert_eq!(fs::read_to_string(&old).unwrap(), "value = 7\n");
+    let proposal = open().propose(both).unwrap();
+    fs::write(&old, "my changes").unwrap();
+    assert!(proposal.apply().is_err());
+    assert!(!new.exists());
+    let (_, undo) = open().propose(both).unwrap().apply_with_undo().unwrap();
+    fs::write(&new, "later work").unwrap();
+    assert!(undo.restore().is_err());
+    assert_eq!(fs::read_to_string(&new).unwrap(), "later work");
+    assert_eq!(
+        fs::read_to_string(&old).unwrap(),
+        "from .new import value\n"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn mixed_trial_uses_both_changes_in_the_copy() {
+    let repo = Repo::new("mixedtrial");
+    fs::create_dir(repo.0.join("tests")).unwrap();
+    fs::write(repo.0.join("tests/test_pair.py"),"import unittest, src.old\nclass Test(unittest.TestCase):\n    def test_pair(self): self.assertEqual(src.old.value, 9)\n").unwrap();
+    repo.git(&["add", "tests/test_pair.py"]);
+    let proposal=Target::for_operation(&repo.0,&["src/old.py".into(),"+ src/new.py".into()],km0::edit::Operation::Mixed).unwrap()
+      .propose(r#"{"summary":"pair","changes":[{"index":0,"content":"from .new import value\n"},{"index":1,"content":"value = 9\n"}]}"#).unwrap();
+    let report = proposal
+        .trial(km0::verify::Check::Unittest, &Default::default())
+        .unwrap();
+    assert_eq!(report.exit_code, Some(0), "{}", report.tail);
+    assert!(report.status.contains("检测到"));
+    assert_eq!(
+        fs::read_to_string(repo.0.join("src/old.py")).unwrap(),
+        "value = 7\n"
+    );
+    assert!(!repo.0.join("src/new.py").exists());
+}

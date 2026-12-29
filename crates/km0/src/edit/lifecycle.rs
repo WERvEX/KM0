@@ -1,4 +1,4 @@
-//! Explicit single-path operations. Model output cannot switch modes or choose a path.
+//! Explicit path operations. Model output cannot switch modes or choose a path.
 use super::*;
 use std::io::ErrorKind;
 
@@ -9,6 +9,7 @@ pub enum Operation {
     Edit,
     Create,
     Delete,
+    Mixed,
 }
 
 fn validate(root: &Path, name: &str) -> Result<PathBuf> {
@@ -123,6 +124,28 @@ impl Target {
         if operation == Operation::Edit {
             return Self::open_many(root, names);
         }
+        if operation == Operation::Mixed {
+            let (new, existing): (Vec<_>, Vec<_>) = names
+                .iter()
+                .cloned()
+                .partition(|name| name.starts_with("+ "));
+            let [marked] = new.as_slice() else {
+                return Err("请用 + 和空格标记一个新增路径".into());
+            };
+            if !(1..=7).contains(&existing.len()) {
+                return Err("请选择 1 到 7 个已跟踪文件和一个新增路径".into());
+            }
+            let mut target = Self::open_many(root, &existing)?;
+            let name = &marked[2..];
+            check_new(&target.project, name)?;
+            // Keep the explicit new file last throughout proposal, repair and restore.
+            target.files.push(File {
+                name: name.into(),
+                original: String::new(),
+            });
+            target.operation = operation;
+            return Ok(target);
+        }
         let [name] = names else {
             return Err("新增或删除每次只允许指定一个文件".into());
         };
@@ -145,6 +168,13 @@ impl Target {
             }],
         })
     }
+    pub(super) fn operation_at(&self, index: usize) -> Operation {
+        match self.operation {
+            Operation::Mixed if index + 1 == self.files.len() => Operation::Create,
+            Operation::Mixed => Operation::Edit,
+            other => other,
+        }
+    }
     pub fn deletion(self) -> Result<Proposal> {
         if self.operation != Operation::Delete {
             return Err("请明确选择删除操作".into());
@@ -165,6 +195,10 @@ impl Target {
 
 pub(super) enum Reverse {
     Edit(Proposal),
+    Mixed {
+        edited: Box<Proposal>,
+        created: Box<Reverse>,
+    },
     Created {
         root: PathBuf,
         name: String,
@@ -191,36 +225,67 @@ fn publish(path: &Path, content: &str, permissions: Option<fs::Permissions>) -> 
     Ok(())
 }
 
+fn unchanged_new(root: &Path, name: &str, content: &str) -> Result<PathBuf> {
+    let path = validate(root, name)?;
+    let git = git(root)
+        .args([
+            "--literal-pathspecs",
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--",
+            name,
+        ])
+        .output()?;
+    if !git.status.success()
+        || git.stdout != format!("{name}\0").as_bytes()
+        || !path.symlink_metadata()?.is_file()
+        || path.canonicalize()? != path
+        || path.metadata()?.len() != content.len() as u64
+        || fs::read(&path)? != content.as_bytes()
+    {
+        return Err("新增文件已变化、已被跟踪或已忽略，无法撤销".into());
+    }
+    Ok(path)
+}
+
 impl Reverse {
     pub(super) fn restore(self) -> Result<String> {
         match self {
             Self::Edit(p) => p.apply(),
+            Self::Mixed { edited, created } => {
+                let Self::Created {
+                    root,
+                    name,
+                    content,
+                } = created.as_ref()
+                else {
+                    return Err("新增撤销记录无效".into());
+                };
+                unchanged_new(root, name, content)?;
+                // Edits recheck every original. If the new file changed during
+                // undo, leave it alone and attempt to put the edits back.
+                let (message, redo) = edited.apply_with_undo()?;
+                match created.restore() {
+                    Ok(removed) => Ok(format!("{message} · {removed}")),
+                    Err(e) => Err(format!(
+                        "撤销新增失败：{e}。{}",
+                        if redo.restore().is_ok() {
+                            "修改已回退"
+                        } else {
+                            "未能安全回退修改，请检查工作区"
+                        }
+                    )
+                    .into()),
+                }
+            }
             Self::Created {
                 root,
                 name,
                 content,
             } => {
-                let path = validate(&root, &name)?;
-                let git = git(&root)
-                    .args([
-                        "--literal-pathspecs",
-                        "ls-files",
-                        "--others",
-                        "--exclude-standard",
-                        "-z",
-                        "--",
-                        &name,
-                    ])
-                    .output()?;
-                if !git.status.success()
-                    || git.stdout != format!("{name}\0").as_bytes()
-                    || !path.symlink_metadata()?.is_file()
-                    || path.canonicalize()? != path
-                    || path.metadata()?.len() != content.len() as u64
-                    || fs::read(&path)? != content.as_bytes()
-                {
-                    return Err("新增文件已变化、已被跟踪或已忽略，无法撤销".into());
-                }
+                let path = unchanged_new(&root, &name, &content)?;
                 fs::remove_file(path)?;
                 Ok(format!("已移除新增文件 {name}"))
             }
@@ -247,10 +312,44 @@ impl Proposal {
     pub fn operation(&self) -> Operation {
         self.target.operation
     }
-    pub(super) fn verify_special(&self) -> Result<()> {
+    pub(super) fn commit_mixed(mut self) -> Result<(String, Undo)> {
+        for i in 0..self.target.files.len() {
+            self.verify(i)?;
+        }
+        let file = self.target.files.pop().ok_or("缺少新增路径")?;
+        let content = self.replacements.pop().flatten().ok_or("缺少新增内容")?;
+        self.target.operation = Operation::Edit;
+        let root = self.target.project.clone();
+        let name = file.name;
+        let path = check_new(&root, &name)?;
+        publish(&path, &content, None)?;
+        let created = Reverse::Created {
+            root,
+            name,
+            content,
+        };
+        match self.apply_with_undo() {
+            Ok((message, Undo(Reverse::Edit(edited)))) => Ok((
+                format!("{message} · 已新增 1 个文件，尚未加入 Git"),
+                Undo(Reverse::Mixed {
+                    edited: Box::new(edited),
+                    created: Box::new(created),
+                }),
+            )),
+            Ok(_) => unreachable!(),
+            Err(e) => Err(format!(
+                "{e}。{}",
+                created
+                    .restore()
+                    .unwrap_or_else(|e| format!("新增文件未能安全回退：{e}"))
+            )
+            .into()),
+        }
+    }
+    pub(super) fn verify_special(&self, index: usize) -> Result<()> {
         let root = &self.target.project;
-        let file = &self.target.files[0];
-        match self.operation() {
+        let file = &self.target.files[index];
+        match self.target.operation_at(index) {
             Operation::Create => {
                 check_new(root, &file.name)?;
             }
@@ -261,12 +360,12 @@ impl Proposal {
                     return Err("删除目标已变化".into());
                 }
             }
-            Operation::Edit => unreachable!(),
+            Operation::Edit | Operation::Mixed => unreachable!(),
         }
         Ok(())
     }
     pub(super) fn commit_special(self) -> Result<(String, Undo)> {
-        self.verify_special()?;
+        self.verify_special(0)?;
         let root = self.target.project;
         let file = self.target.files.into_iter().next().unwrap();
         let name = file.name;

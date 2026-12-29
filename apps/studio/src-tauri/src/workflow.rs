@@ -251,6 +251,26 @@ async fn exercise() {
     assert!(helper.exists());
     undo_write(state(), "201".into()).await.unwrap();
     assert!(!helper.exists());
+    let mut mixed = request("205", "add helper and update caller");
+    mixed.operation = Operation::Mixed;
+    mixed.edit_path = Some("+ helper.py\ncalc.py".into());
+    let pair = chat(state(), mixed, channel()).await.unwrap();
+    assert_eq!(pair.changes.len(), 2);
+    assert_eq!(pair.changes[1].operation, Operation::Create);
+    assert!(!helper.exists());
+    assert!(
+        decide(state(), "205".into(), true, Operation::Edit, 0, None)
+            .await
+            .is_err()
+    );
+    decide(state(), "205".into(), true, Operation::Mixed, 0, None)
+        .await
+        .unwrap();
+    assert_eq!(fs::read_to_string(&helper).unwrap(), "value = 2\n");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "value = 1\n");
+    undo_write(state(), "205".into()).await.unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), "value = 0\n");
+    assert!(!helper.exists());
     assert!(
         Command::new("git")
             .args([

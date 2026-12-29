@@ -234,7 +234,7 @@ impl Proposal {
         for (i, file) in self.target.files.iter().enumerate() {
             self.verify(i)?;
             let path = dir.0.join(&file.name);
-            if self.operation() == Operation::Create {
+            if self.target.operation_at(i) == Operation::Create {
                 fs::create_dir_all(path.parent().unwrap())?;
                 fs::OpenOptions::new()
                     .create_new(true)

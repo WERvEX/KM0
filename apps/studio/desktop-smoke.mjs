@@ -128,6 +128,16 @@ try {
             return { decision: "已放弃", report: null };
           case "chat": {
             window.request = args.request;
+            if (args.request.operation === "mixed")
+              return {
+                author: "lead",
+                answer: "mixed review",
+                route: null,
+                changes: [
+                  { operation: "edit", name: "a.py", diff: "--- a\n+++ b\n+1\n" },
+                  { operation: "create", name: "b.py", diff: "--- /dev/null\n+++ b\n+2\n" },
+                ],
+              };
             if (args.request.question.includes("feedback probe"))
               return { answer: "checked", changes: [], route: null };
             if (!args.request.resume) {
@@ -258,6 +268,17 @@ try {
   assert.equal(votes.length, 1);
   assert.equal(votes[0].route.workers[0].id, "worker2");
   assert.equal(votes[0].accepted, false);
+  await click("修改文件");
+  await page.getByLabel("文件操作").selectOption("mixed");
+  await page.getByLabel("文件路径", { exact: true }).fill("a.py");
+  await message.fill("joint");
+  await message.press("Enter");
+  await page.getByText(/请指定一个新增路径/).waitFor();
+  await page.getByLabel("新增文件路径").fill("b.py");
+  await message.press("Enter");
+  await page.getByRole("button", { name: "确认修改并新增", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.request.editPath), "+ b.py\na.py");
+  await click("放弃");
   const archive = async () => {
     await click("归档对话");
     await click("归档 1");

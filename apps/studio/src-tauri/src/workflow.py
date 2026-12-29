@@ -51,6 +51,10 @@ else:
         Path(data["files"][0]).write_text(
             "value = 42\n" if data["failed_test"] else "value = 1\n"
         )
+        if data["operation"] == "mixed":
+            assert data["files"] == ["calc.py", "helper.py"]
+            assert Path("helper.py").read_text() == ""
+            Path("helper.py").write_text("value = 2\n")
         print("updated")
     else:
         print("analysis")
