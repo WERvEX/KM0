@@ -1,6 +1,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod bridge;
 mod checkpoints;
+mod clients;
 mod drafts;
 mod fallback;
 mod history;
@@ -844,6 +846,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updates::Cache::default())
+        .manage(bridge::Bridge::default())
         .manage(CloseHandler::default())
         .setup(move |app| {
             let external = env::var_os("KM0_PROFILES");
@@ -912,6 +915,10 @@ fn main() {
             updates::cancel_download,
             updates::install_update,
             doctor,
+            bridge::bridge_turn,
+            clients::desktop_clients,
+            clients::cached_codex_models,
+            clients::open_client,
             harness_version,
             memory::recall,
             memory::commit_memory,

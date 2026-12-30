@@ -46,11 +46,31 @@ fn resolve(name: &str, dirs: &[PathBuf]) -> Option<Command> {
     None
 }
 
+#[cfg(any(windows, test))]
+fn bundled_codex(root: &std::path::Path) -> Option<Command> {
+    if !root.is_absolute() {
+        return None;
+    }
+    let mut files = std::fs::read_dir(root)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path().join("codex.exe"))
+        .filter(|path| path.is_file());
+    let only = files.next()?;
+    files.next().is_none().then(|| Command::new(only))
+}
+
 fn locate(name: &str) -> Option<Command> {
     let dirs = std::env::split_paths(&std::env::var_os("PATH")?).collect::<Vec<_>>();
     #[cfg(windows)]
     {
-        resolve(name, &dirs)
+        resolve(name, &dirs).or_else(|| {
+            if name != "codex" {
+                return None;
+            }
+            let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+            bundled_codex(&local.join("OpenAI/Codex/bin"))
+        })
     }
     #[cfg(unix)]
     {
@@ -185,6 +205,17 @@ mod tests {
         let root = std::env::temp_dir().join(format!("km0 tools 中文 {}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let dirs = [root.clone()];
+        let bin = root.join("bundle");
+        fs::create_dir_all(bin.join("a")).unwrap();
+        assert!(bundled_codex(&bin).is_none());
+        fs::write(bin.join("a/codex.exe"), "").unwrap();
+        assert_eq!(
+            bundled_codex(&bin).unwrap().get_program(),
+            bin.join("a/codex.exe")
+        );
+        fs::create_dir(bin.join("b")).unwrap();
+        fs::write(bin.join("b/codex.exe"), "").unwrap();
+        assert!(bundled_codex(&bin).is_none());
         let entry = root.join("node_modules/@openai/codex/bin/codex.js");
         fs::create_dir_all(entry.parent().unwrap()).unwrap();
         for name in ["node.exe", "codex.cmd", "py.exe"] {

@@ -1602,3 +1602,34 @@ fieldset {
     transition: transform 0.18s ease;
   }
 }
+
+.handoff-client {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 7px 0;
+}
+.handoff-client small {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  opacity: 0.72;
+}
+.bridge-dialog {
+  max-height: 85vh;
+  overflow: auto;
+  width: min(560px, 92vw);
+}
+.bridge-dialog fieldset {
+  min-width: 0;
+  border: 1px solid #85918b66;
+  border-radius: 10px;
+}
+.bridge-dialog textarea, .bridge-dialog pre, .bridge-dialog small {
+  display: block;
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.bridge-dialog pre { max-height: 30vh; overflow: auto; }
+.bridge-dialog textarea { min-height: 70px; }

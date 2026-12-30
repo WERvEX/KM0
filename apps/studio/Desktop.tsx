@@ -1,3 +1,4 @@
+import { Handoff } from "./Handoff";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import {
   Archive,
@@ -1741,6 +1742,7 @@ function Workspace({
               }}
             />
             <div className="bar">
+              {!sendingFile && <Handoff draft={draft} disabled={!!running || loading || !!preview} runner={settings.runner} />}
               {settings.memory && !sendingFile && (
                 <button type="button" disabled={!!running || loading} onClick={() => memories.current?.showModal()}>
                   项目记忆

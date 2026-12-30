@@ -57,7 +57,7 @@ function Diagnostics() {
         ))}
         {tools.length > 0 && (
           <p>
-            仅检查当前 PATH，不启动工具或验证登录。只需配置你使用的智能体。若终端能找到而这里找不到，请从该终端启动
+            优先检查 PATH，Windows 也会查找 Codex 桌面版附带的唯一 CLI。不启动工具或验证登录。若终端能找到而这里找不到，请从该终端启动
             Studio，或更新系统 PATH 后重新登录桌面。
           </p>
         )}
@@ -67,6 +67,8 @@ function Diagnostics() {
 }
 export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s: Settings) => void }) {
   const [repair, allowRepair] = useState(false);
+  const [models, setModels] = useState<string[]>([]);
+  const [modelStatus, setModelStatus] = useState("");
   const [snapshot, paste] = useState("");
   const [notice, notify] = useState("");
   const [profiles, set] = useState(() => Object.entries(settings.config?.profiles ?? {}));
@@ -113,6 +115,20 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
     <>
       <p>只启用你已安装、已登录的本机 CLI。使用其现有账户和计费设置。模型 ID 请与 CLI 保持一致。</p>
       <Diagnostics />
+      <button type="button" onClick={async () => {
+        try {
+          const ids = await invoke<string[]>("cached_codex_models");
+          setModels(ids);
+          setModelStatus(`已读取 ${ids.length} 个本机缓存项，点击 Codex 模型栏选择。实际权限以服务端为准。`);
+        } catch (e) {
+          setModels([]);
+          setModelStatus(String(e));
+        }
+      }}>读取 Codex 模型缓存</button>
+      <small role="status">{modelStatus}</small>
+      <datalist id="codex-models">
+        {models.map((id) => <option key={id} value={id} />)}
+      </datalist>
       {settings.fallback && <p>问答失败后可手动使用 API 兜底 · {settings.fallback}</p>}
       {settings.fallback_error && <p role="alert">{settings.fallback_error}</p>}
       <details>
@@ -239,6 +255,7 @@ export function Profiles({ settings, onSave }: { settings: Settings; onSave: (s:
             <input
               type="text"
               aria-label="模型 ID"
+              list={p.agent === "codex" ? "codex-models" : undefined}
               placeholder="模型 ID"
               value={p.model}
               onChange={(e) => patch(id, { prior_source: undefined, prior: undefined, model: e.target.value.trim() })}

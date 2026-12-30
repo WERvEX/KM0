@@ -1,5 +1,17 @@
 # KM0 Studio 开发预览
 
+## Windows 桌面交接（源码试用）
+
+在普通聊天输入框点「桌面交接」，选择 OpenCode 或 Codex，在弹窗内编辑消息。点击「新建并发送」会建立独立的持久会话，后续可「继续发送」或「刷新最新回复」。本窗口为每个平台保留最后一个会话的编号，切换 Studio 主对话不会重置它。新建会话将替换当前关联，关闭程序后不会自动找回。刷新只显示最新一轮最终文本，不同步整段聊天记录。模型调用沿用本机账号，可能计费。
+
+Codex 使用本机 App Server，只读执行，请核对预填模型。OpenCode 使用 Windows 当前用户默认安装位置的 opencode-cli.exe 和共享后台服务（实测 2.7.0）。它使用自身默认模型与权限，可能直接修改项目，绕过 Studio 的副本验收。先在测试目录使用，避免同一会话两端同时发消息。超时后先查看原客户端状态再决定是否重试。
+
+若选择「手动交接」，核对显示的路径，选择「复制并打开」或「仅复制」。切换到目标应用后自行选择项目、粘贴并发送。剪贴板只包含当前输入框文字，可能进入系统剪贴板历史。交接不包含会话历史或附件，也不经过 Studio 的副本测试和写入确认。请在目标客户端单独审阅操作。Runner 只显示调度入口配置状态。
+
+支持 Codex、Antigravity、DeepSeek Harness、OpenCode 和 WorkBuddy。默认查找当前用户 Programs 下的常见安装位置，WorkBuddy 也会查找用户开始菜单快捷方式。可在启动 Studio 前分别设置 KM0_DESKTOP_CODEX、KM0_DESKTOP_AGY、KM0_DESKTOP_DSH、KM0_DESKTOP_OPENCODE、KM0_DESKTOP_WORKBUDDY，值为可信桌面程序的绝对 exe 路径。商店版未找到可用入口时请手动切换。
+
+「智能体 → 检查本机工具」优先使用 PATH。Windows 下若未找到 Codex，会再查找当前用户 LocalAppData 下 OpenAI/Codex/bin 各一级子目录中的 codex.exe，仅在候选唯一时采用。「读取 Codex 模型缓存」从 CODEX_HOME（默认 ~/.codex）的 models_cache.json 获取候选项，不联网刷新，也不改变已保存的模型。若输入框已填入旧值，先清空以显示全部候选。
+
 目标是让 KM0 单独完成对话、任务规划、本机智能体调度、变更检查和验收。安装和启动都不应探测、下载或拉起 Runner 与 TerraceMem。两个扩展应在用户分别启用后才建立连接，禁用任意一个都保留已有项目和会话。
 
 ## Windows 与 Linux x64（Preview 38）

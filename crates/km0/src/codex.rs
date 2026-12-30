@@ -371,3 +371,77 @@ echo '{"method":"turn/completed","params":{"threadId":"abc","turn":{"id":"turn",
         assert!(err.to_string().contains("未发送问题"));
     }
 }
+
+/// Read only final assistant text, never tool payloads or reasoning.
+pub fn latest_reply(project: &Path, thread: &str) -> Result<String> {
+    let cancel = AtomicBool::new(false);
+    let mut server = Server::spawn(&mut crate::platform::tool("codex"), project)?;
+    server.call(
+        1,
+        "initialize",
+        json!({"clientInfo":{"name":"km0_studio","version":env!("CARGO_PKG_VERSION")}}),
+        &cancel,
+    )?;
+    server.send(json!({"method":"initialized"}))?;
+    let data = server.call(
+        2,
+        "thread/read",
+        json!({"threadId":thread,"includeTurns":true}),
+        &cancel,
+    )?;
+    let t = &data["thread"];
+    if t["id"] != thread
+        || t["cwd"]
+            .as_str()
+            .and_then(|s| Path::new(s).canonicalize().ok())
+            != Some(project.canonicalize()?)
+    {
+        return Err("会话或项目不匹配".into());
+    }
+    let turn = t["turns"]
+        .as_array()
+        .and_then(|a| a.last())
+        .ok_or("没有轮次")?;
+    if turn["status"] != "completed" {
+        return Err("最新一轮尚未成功完成".into());
+    }
+    let item = turn["items"]
+        .as_array()
+        .and_then(|items| {
+            items
+                .iter()
+                .rev()
+                .find(|i| i["type"] == "agentMessage" && i["phase"] != "commentary")
+        })
+        .ok_or("没有最终答复")?;
+    Ok(item["text"].as_str().ok_or("答复格式错误")?.to_owned())
+}
+
+#[test]
+#[ignore = "real Codex account, two requests in an empty test project"]
+fn live_codex_bridge() {
+    let path = std::env::temp_dir().join("km0-bridge-probe-38");
+    let model = std::env::var("KM0_TEST_MODEL").unwrap();
+    let send = |previous: Option<&str>, prompt: &str| {
+        Request {
+            project: &path,
+            model: &model,
+            previous,
+            ephemeral: false,
+            prompt,
+            cancel: &AtomicBool::new(false),
+        }
+        .run(|_| {})
+        .unwrap()
+    };
+    let (id, answer) = send(None, "Reply only KM0-R83. No tools.");
+    println!("thread {id}: {answer}");
+    assert_eq!(answer.trim(), "KM0-R83");
+    let (same, reply) = send(
+        Some(&id),
+        "Repeat your previous response exactly. No tools.",
+    );
+    assert_eq!(same, id);
+    assert_eq!(reply.trim(), answer.trim());
+    assert_eq!(latest_reply(&path, &id).unwrap().trim(), reply.trim());
+}
